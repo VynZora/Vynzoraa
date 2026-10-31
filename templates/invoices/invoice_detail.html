@@ -1,0 +1,347 @@
+{% extends 'invoices/base.html' %}
+{% load static %}
+{% block title %}Invoice {{ invoice.number }} | VynZora{% endblock %}
+
+{% block extra_css %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .inv-wrap { max-width:820px; margin:0 auto; }
+  .inv-toolbar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+
+  /* palette: same blues as before (no colour changes) */
+  .inv-sheet {
+    --brand:#1e3c72; --brand-dark:#142a52; --brand-light:#7fa6e8;
+    --ink:#26292b; --rule:#e3e6ea; --tint:#eef3fb; --line:#d9e3f3; --muted:#6c757d;
+    --red:var(--danger-color,#d9534f);
+    background:#fff; box-shadow:var(--shadow-md); color:var(--ink); font-size:13px; width:100%;
+    position:relative; overflow:hidden; padding:0 0 40px; min-height:1160px;
+  }
+  .inv-sheet, .inv-sheet * { box-sizing:border-box; }
+  .inv-sheet { font-family:'Inter','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif; -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums; }
+  .inv-sheet .pad { padding-left:42px; padding-right:42px; }
+
+  /* ===== top dark band ===== */
+  .inv-top { background:var(--brand-dark); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:24px; padding:24px 42px; }
+  .inv-logo { display:flex; align-items:center; }
+  .inv-logo .logo-img { height:38px; width:auto; max-width:240px; object-fit:contain; display:block; margin-left:-12px; filter:brightness(0) invert(1); }
+  .inv-contacts { display:flex; gap:28px; text-align:left; }
+  .inv-contacts .c .h { font-size:11px; font-weight:800; color:#fff; margin-bottom:3px; }
+  .inv-contacts .c .t { font-size:10px; line-height:1.55; color:#d5def0; white-space:pre-line; max-width:150px; }
+
+  /* ===== invoice to + title/meta ===== */
+  .inv-mid { display:grid; grid-template-columns:1.1fr 1fr; gap:24px; margin-top:34px; align-items:start; }
+  .inv-to .lab { font-size:10px; font-weight:700; color:var(--brand-dark); }
+  .inv-to .nm { font-size:18px; font-weight:800; color:var(--brand); letter-spacing:.4px; text-transform:uppercase; margin:2px 0 8px; }
+  .inv-to .ln { display:flex; gap:9px; font-size:11px; color:#333; line-height:1.5; margin-bottom:5px; white-space:pre-line; align-items:flex-start; }
+  .inv-to .ln svg { width:14px; height:14px; flex-shrink:0; margin-top:1px; fill:none; stroke:var(--brand); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .inv-titlebox { text-align:right; }
+  .inv-sheet h1.inv-title { font-size:50px !important; font-weight:800 !important; letter-spacing:3px; line-height:1 !important; color:var(--brand-light) !important; margin:0 !important; text-align:right; }
+  .inv-titlebox .no { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin:8px 0 12px; }
+  .inv-meta { margin-left:auto; width:100%; max-width:270px; }
+  .inv-meta .mrow { display:flex; justify-content:space-between; gap:12px; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); color:var(--brand-dark); }
+  .inv-meta .mrow .k { font-weight:700; white-space:nowrap; }
+  .inv-meta .mrow .v { color:var(--ink); text-align:right; word-break:break-word; }
+
+  /* ===== items table ===== */
+  .inv-tablebox { margin-top:30px; }
+  table.inv-items { width:100%; border-collapse:collapse; }
+  table.inv-items thead th { background:var(--brand-dark); color:#fff; font-size:11.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:14px 12px; text-align:center; white-space:nowrap; }
+  table.inv-items thead th.l { text-align:left; padding-left:42px; color:var(--brand-dark); background:linear-gradient(105deg, var(--brand-light) 0, var(--brand-light) 93%, var(--brand-dark) 93.3%); }
+  table.inv-items thead th:last-child { padding-right:42px; text-align:right; }
+  table.inv-items tbody tr td { background:var(--tint); padding:16px 12px; text-align:center; vertical-align:middle; font-size:12px; border-bottom:2px solid #fff; }
+  table.inv-items tbody tr:nth-child(even) td { background:#e3ebf8; }
+  table.inv-items tbody td.l { text-align:left; padding-left:42px; }
+  table.inv-items tbody td:last-child { padding-right:42px; text-align:right; font-weight:700; }
+  .pn { font-weight:700; font-size:12.5px; color:var(--brand-dark); }
+  .pd { font-size:10px; color:#7b8794; margin-top:3px; line-height:1.5; white-space:pre-line; }
+
+  /* ===== total due (left) + totals (right) ===== */
+  .inv-sum { display:grid; grid-template-columns:1fr 1.15fr; gap:30px; margin-top:26px; align-items:start; }
+  .inv-due { padding-top:6px; }
+  .inv-due .l { font-size:13px; color:var(--muted); }
+  .inv-due .v { font-size:20px; font-weight:800; color:var(--brand-dark); margin-top:2px; }
+  /* NEW: small breakdown under Total Due */
+  .inv-due .bk { margin-top:12px; max-width:260px; }
+  .inv-due .bk .br { display:flex; justify-content:space-between; gap:12px; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); color:var(--brand-dark); }
+  .inv-due .bk .br .k { font-weight:600; }
+  .inv-due .bk .br .v2 { font-weight:700; color:var(--ink); }
+  .inv-due .bk .br.adv .v2 { color:#2e7d32; }
+  .inv-totals .sl { display:flex; justify-content:space-between; padding:5px 4px 5px 40px; font-size:12px; color:var(--ink); }
+  .inv-totals .sl .lab { font-weight:600; color:var(--brand-dark); }
+  .inv-totals .sl.red .lab, .inv-totals .sl.red .val { color:var(--red); }
+  .inv-totals .sl .val { text-align:right; font-weight:700; }
+  .inv-totals .grand { display:flex; align-items:stretch; background:var(--brand-dark); color:#fff; margin-top:10px; border-radius:3px; overflow:hidden; }
+  .inv-totals .grand .gl { flex:1; padding:13px 16px; font-size:14px; font-weight:800; letter-spacing:.6px; }
+  .inv-totals .grand .gv { background:var(--brand-light); color:var(--brand-dark); padding:13px 18px 13px 30px; font-size:14px; font-weight:800; clip-path:polygon(16px 0, 100% 0, 100% 100%, 0 100%); }
+  /* NEW: advance row styling + balance highlight */
+  .inv-totals .sl.adv .val { color:#2e7d32; }
+  .inv-totals .sl.bal { margin-top:6px; border-top:1px solid var(--line); padding-top:9px; }
+  .inv-totals .sl.bal .lab, .inv-totals .sl.bal .val { color:var(--red); font-size:13px; }
+  .inv-totals .sl.bal.zero .lab, .inv-totals .sl.bal.zero .val { color:#2e7d32; }
+
+  /* ===== terms + payment | signature ===== */
+  .inv-bottom { display:grid; grid-template-columns:1.35fr 1fr; gap:44px; margin-top:34px; align-items:end; }
+  .inv-bottom .hd { font-size:14px; font-weight:800; color:var(--brand-dark); margin-bottom:6px; }
+  .inv-bottom .hd.big { font-size:15px; letter-spacing:1.2px; text-transform:uppercase; color:var(--brand); margin-top:20px; }
+  .inv-bottom .txt { font-size:13px; color:#4a5560; line-height:1.7; white-space:pre-line; }
+  .inv-sign { text-align:center; }
+  .inv-sign .line { height:60px; display:flex; align-items:flex-end; justify-content:center; }
+  .inv-sign .line img { max-height:56px; max-width:200px; }
+  .inv-sign .nm { border-top:1px solid #8a99b3; padding-top:8px; font-size:12px; font-weight:800; color:var(--brand-dark); }
+  .inv-sign .nm span { display:block; font-size:10.5px; font-weight:400; color:var(--muted); }
+
+  /* mobile (screen only) */
+  @media screen and (max-width:760px) {
+    .inv-sheet { padding-bottom:30px; min-height:0; }
+    .inv-sheet .pad { padding-left:16px; padding-right:16px; }
+    .inv-top { flex-direction:column; align-items:flex-start; padding:18px 16px; }
+    .inv-contacts { flex-wrap:wrap; gap:16px; }
+    .inv-mid, .inv-sum, .inv-bottom { grid-template-columns:1fr; gap:16px; }
+    .inv-titlebox, .inv-sheet h1.inv-title { text-align:left; }
+    .inv-meta { margin-left:0; max-width:none; }
+    .inv-sheet h1.inv-title { font-size:36px !important; }
+    .inv-tablebox { overflow-x:auto; }
+    table.inv-items { min-width:600px; }
+    table.inv-items thead th.l, table.inv-items tbody td.l { padding-left:16px; }
+    table.inv-items thead th:last-child, table.inv-items tbody td:last-child { padding-right:16px; }
+    .inv-totals .sl { padding-left:4px; }
+    .inv-due .bk { max-width:none; }
+  }
+
+  /* print / PDF */
+  @media print {
+    * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    @page { margin:0; size:A4; }
+
+    html, body { width:100% !important; height:100% !important; margin:0 !important; padding:0 !important; overflow:hidden !important; background:#fff !important; }
+    body * { visibility:hidden !important; }
+    .inv-sheet, .inv-sheet * { visibility:visible !important; }
+
+    .inv-sheet { position:fixed !important; left:0 !important; top:0 !important; right:0 !important; bottom:0 !important;
+                 width:auto !important; height:auto !important; min-height:0 !important; max-width:none !important;
+                 margin:0 !important; box-shadow:none !important; border:0 !important;
+                 overflow:hidden; padding-bottom:0; }
+
+    .inv-top { padding:18px 40px; }
+    .inv-sheet .pad { padding-left:40px; padding-right:40px; }
+    .inv-mid { margin-top:24px; grid-template-columns:1.1fr 1fr !important; }
+    .inv-sheet h1.inv-title { font-size:44px !important; }
+    .inv-meta .mrow { padding:4px 0; }
+    .inv-tablebox { margin-top:22px; }
+    table.inv-items thead th { padding:12px; }
+    table.inv-items tbody tr td { padding:12px; }
+    .inv-sum { margin-top:18px; grid-template-columns:1fr 1.15fr !important; }
+    .inv-bottom { margin-top:24px; grid-template-columns:1.35fr 1fr !important; gap:36px; }
+    .inv-bottom .hd.big { margin-top:14px; }
+    .inv-sign .line { height:46px; }
+    tr, .inv-sum, .inv-bottom { page-break-inside:avoid; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="inv-wrap">
+
+  <div class="inv-toolbar no-print">
+    <a href="{% url 'invoices:client_list' %}" class="btn">Back</a>
+    <a href="{% url 'invoices:invoice_edit' invoice.slug %}" class="btn dark">Edit</a>
+    <button type="button" class="btn" onclick="window.print()"><i class="mdi mdi-download"></i> Download / Print</button>
+  </div>
+
+  <div class="inv-sheet">
+
+    <!-- Top dark band -->
+    <div class="inv-top">
+      <div class="inv-logo">
+        {# website navbar logo (logo22.png) #}
+        <img class="logo-img" src="{% static 'assets/img/logo/logo22.png' %}" alt="{{ company.name }}">
+      </div>
+      <div class="inv-contacts">
+        <div class="c">
+          <div class="h">Web</div>
+          <div class="t">{% if company.email %}{{ company.email }}{% endif %}{% if company.web or company.website %}
+{% if company.web %}{{ company.web }}{% else %}{{ company.website }}{% endif %}{% endif %}</div>
+        </div>
+        {% if company.phone %}
+        <div class="c">
+          <div class="h">Phone</div>
+          <div class="t">{{ company.phone }}</div>
+        </div>
+        {% endif %}
+        <div class="c">
+          <div class="h">Address</div>
+          <div class="t">5/257A8, FACT Kalamassery Kochi, Kerala 683104, India
+GSTIN: 32AAKCV9168K1ZO</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invoice to + title/meta -->
+    <div class="inv-mid pad">
+      <div class="inv-to">
+        <div class="lab">Invoice To</div>
+        <div class="nm">{{ invoice.client.organization_name }}</div>
+
+        {% if invoice.client.address %}
+        <div class="ln">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          <span>{{ invoice.client.address }}</span>
+        </div>
+        {% endif %}
+
+        {% if invoice.client.email %}
+        <div class="ln">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <span>{{ invoice.client.email }}</span>
+        </div>
+        {% endif %}
+
+        {% if invoice.client.contact_number %}
+        <div class="ln">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+          <span>{{ invoice.client.contact_number }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="inv-titlebox">
+        <h1 class="inv-title">INVOICE</h1>
+        <div class="no">No. {{ invoice.number }}</div>
+        <div class="inv-meta">
+          <div class="mrow"><span class="k">Date</span><span class="v">{{ invoice.date|date:"d F, Y" }}</span></div>
+
+          {% for m in invoice.meta_fields %}
+            {% if m.label %}
+            <div class="mrow"><span class="k">{{ m.label }}</span><span class="v">{{ m.value }}</span></div>
+            {% endif %}
+          {% endfor %}
+
+          {% if invoice.due_date %}<div class="mrow"><span class="k">Due Date</span><span class="v">{{ invoice.due_date|date:"d F, Y" }}</span></div>{% endif %}
+          {% if invoice.payment_terms %}<div class="mrow"><span class="k">Payment Terms</span><span class="v">{{ invoice.payment_terms }}</span></div>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Items table -->
+    <div class="inv-tablebox">
+      <table class="inv-items">
+        <colgroup>
+          <col><col style="width:70px"><col style="width:100px"><col style="width:66px"><col style="width:90px"><col style="width:120px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="l">Item Descriptions</th>
+            <th>Qty</th>
+            <th>Unit Price</th>
+            <th>GST %</th>
+            <th>GST</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in gst_rows %}
+          <tr>
+            <td class="l">
+              <div class="pn">{{ r.product }}{% if r.hsn %} <span style="font-weight:400;color:#6c757d;font-size:10px">(HSN {{ r.hsn }})</span>{% endif %}</div>
+              {% if r.description %}<div class="pd">{{ r.description }}</div>{% endif %}
+              {% for x in r.custom %}<div class="pd">{{ x.label }}: {{ x.value }}</div>{% endfor %}
+            </td>
+            <td>{{ r.qty|floatformat:"-2" }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
+            <td>₹{{ r.rate|floatformat:2 }}</td>
+            <td>{{ r.tax|floatformat:"-2" }}%</td>
+            <td>₹{{ r.gst|floatformat:2 }}</td>
+            <td>₹{{ r.amount|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Total due (left) + totals (right) -->
+    <div class="inv-sum pad">
+      <div class="inv-due">
+        <div class="l">Total Due</div>
+        <div class="v">INR: ₹{{ balance|floatformat:2 }}</div>
+
+        <!-- NEW: payment breakdown -->
+        <div class="bk">
+          <div class="br"><span class="k">Grand Total</span><span class="v2">₹{{ grand_total|floatformat:2 }}</span></div>
+          <div class="br adv"><span class="k">Advance Received</span><span class="v2">- ₹{{ advance|floatformat:2 }}</span></div>
+          {% if paid %}
+          <div class="br adv"><span class="k">Paid</span><span class="v2">- ₹{{ paid|floatformat:2 }}</span></div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="inv-totals">
+        <div class="sl"><span class="lab">Sub Total</span><span class="val">₹{{ invoice.subtotal|floatformat:2 }}</span></div>
+        <div class="sl red">
+          <span class="lab">Discount{% if invoice.discount_percent %} ({{ invoice.discount_percent|floatformat:"-2" }}%){% endif %}</span>
+          <span class="val">{% if invoice.discount_amount %}- ₹{{ invoice.discount_amount|floatformat:2 }}{% else %}₹0.00{% endif %}</span>
+        </div>
+        <div class="sl"><span class="lab">GST (combined)</span><span class="val">₹{{ gst_total|floatformat:2 }}</span></div>
+        {% for c in charges %}
+        <div class="sl"><span class="lab">{{ c.label }}</span><span class="val">₹{{ c.amount|floatformat:2 }}</span></div>
+        {% endfor %}
+        {% if shipping %}
+        <div class="sl"><span class="lab">Shipping</span><span class="val">₹{{ shipping|floatformat:2 }}</span></div>
+        {% endif %}
+        {% if adjustment %}
+        <div class="sl"><span class="lab">Adjustment</span><span class="val">{% if adjustment < 0 %}- ₹{{ adjustment|cut:"-"|floatformat:2 }}{% else %}₹{{ adjustment|floatformat:2 }}{% endif %}</span></div>
+        {% endif %}
+
+        <div class="grand"><span class="gl">GRAND TOTAL</span><span class="gv">₹{{ grand_total|floatformat:2 }}</span></div>
+
+        <!-- Advance is now always shown -->
+        <div class="sl adv"><span class="lab">Advance</span><span class="val">- ₹{{ advance|floatformat:2 }}</span></div>
+        {% if paid %}
+        <div class="sl adv"><span class="lab">Paid</span><span class="val">- ₹{{ paid|floatformat:2 }}</span></div>
+        {% endif %}
+        <div class="sl bal{% if not balance %} zero{% endif %}"><span class="lab">Balance Due</span><span class="val">₹{{ balance|floatformat:2 }}</span></div>
+      </div>
+    </div>
+
+    <!-- Terms + payment method | signature -->
+    <div class="inv-bottom pad">
+      <div>
+        <div class="hd">Terms &amp; Conditions:</div>
+        <div class="txt">{% if company.terms %}{{ company.terms }}{% else %}Payment is due by the due date mentioned on this invoice. Goods once sold will not be taken back.{% endif %}</div>
+
+        {% if company.payment %}
+          <div class="hd big">Payment Method</div>
+          <div class="txt">{{ company.payment }}</div>
+        {% endif %}
+
+        {% if invoice.custom_fields %}
+          <div class="hd big">Additional Details</div>
+          <div class="txt">{% for f in invoice.custom_fields %}<div><b>{{ f.label }}:</b> {{ f.value }}</div>{% endfor %}</div>
+        {% endif %}
+      </div>
+
+      <div class="inv-sign">
+        <div class="line">
+          {% if invoice.signature %}
+            <img src="{{ invoice.signature.url }}" alt="Signature">
+          {% elif company.signature %}
+            <img src="{{ company.signature }}" alt="Signature">
+          {% endif %}
+        </div>
+        <div class="nm">{% if company.signatory %}{{ company.signatory }}<span>Director</span>{% else %}Authorized Name{% endif %}</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if auto_print %}
+<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () { window.print(); }, 400);
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.sites',
     'django.contrib.sitemaps',
     'vynzora_app',
+    'invoices',
     'ckeditor',
     'ckeditor_uploader',
 ]

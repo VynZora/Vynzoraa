@@ -1,0 +1,588 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <title>{% block title %}VynZora Invoices{% endblock %}</title>
+
+  {% if request.user.is_authenticated %}
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  {% endif %}
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Material Design Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@6.5.95/css/materialdesignicons.min.css">
+
+  <link rel="shortcut icon" href="{% static 'favicon.ico' %}">
+
+  <!-- ============ TOAST NOTIFICATIONS ============ -->
+  <style>
+    .toast-container {
+      position: fixed !important;
+      top: 20px;
+      right: 20px;
+      z-index: 10000;
+      width: 350px;
+      max-width: calc(100vw - 40px);
+    }
+    .toast {
+      width: 100%;
+      min-height: 70px;
+      border-radius: 12px !important;
+      overflow: hidden;
+      border: none !important;
+      backdrop-filter: blur(10px);
+      animation: slideInRight 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      margin-bottom: 12px;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(400px); opacity: 0; }
+      to   { transform: translateX(0); opacity: 1; }
+    }
+    .toast-body {
+      padding: 18px 20px !important;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: white !important;
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .toast-body i { font-size: 24px; flex-shrink: 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.2)); }
+    .toast-body span { flex: 1; line-height: 1.5; font-weight: 500; }
+    .toast-success { background: linear-gradient(135deg, #00d4aa 0%, #00b894 100%) !important; box-shadow: 0 8px 24px rgba(0,180,148,.35) !important; }
+    .toast-error, .toast-danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%) !important; box-shadow: 0 8px 24px rgba(238,90,111,.35) !important; }
+    .toast-warning { background: linear-gradient(135deg, #feca57 0%, #ff9f43 100%) !important; box-shadow: 0 8px 24px rgba(255,159,67,.35) !important; }
+    .toast-info { background: linear-gradient(135deg, #54a0ff 0%, #5f27cd 100%) !important; box-shadow: 0 8px 24px rgba(84,160,255,.35) !important; }
+    .toast-body::before {
+      content: '';
+      position: absolute;
+      top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: linear-gradient(45deg, transparent, rgba(255,255,255,.15), transparent);
+      transform: rotate(45deg);
+      animation: shimmer 3s infinite;
+    }
+    @keyframes shimmer {
+      0%   { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+      100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+    }
+    .toast-body::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      height: 3px; width: 100%;
+      background: rgba(255,255,255,.5);
+      animation: progress 4.5s linear;
+    }
+    @keyframes progress { from { width: 100%; } to { width: 0%; } }
+    .toast:hover { transform: translateY(-2px); transition: transform .2s ease; }
+    @media (max-width: 991px) { .toast-container { top: 85px; right: 15px; width: calc(100vw - 30px); } }
+    @media (max-width: 576px) {
+      .toast-container { top: 80px; right: 10px; width: calc(100vw - 20px); }
+      .toast { min-height: 60px; }
+      .toast-body { padding: 14px 16px !important; font-size: 13px; }
+      .toast-body i { font-size: 20px; }
+    }
+  </style>
+
+  <!-- ============ LAYOUT: HEADER + SIDEBAR ============ -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary-color: #3498db;
+      --secondary-color: #2c3e50;
+      --success-color: #2ecc71;
+      --warning-color: #f39c12;
+      --danger-color: #e74c3c;
+      --light-bg: #f8f9fa;
+      --dark-text: #2c3e50;
+      --light-text: #6c757d;
+      --border-color: #e9ecef;
+      --sidebar-width: 260px;
+      --header-height: 70px;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+      /* used by the printed invoice */
+      --lime: #a4d007;
+      --dark: #26292b;
+      --line: #e3e6ea;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--light-bg);
+      overflow-x: hidden;
+    }
+
+    .navbar.default-layout {
+      position: fixed;
+      top: 0;
+      left: var(--sidebar-width);
+      right: 0;
+      height: var(--header-height);
+      z-index: 999;
+      background: #fff;
+      box-shadow: var(--shadow-sm);
+      padding: 0 30px;
+      transition: left 0.3s ease;
+    }
+    .navbar-menu-wrapper { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 100%; }
+
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-width);
+      background: linear-gradient(180deg, #1e3c72 0%, #2a5298 100%);
+      box-shadow: var(--shadow-md);
+      z-index: 1000;
+      overflow-y: auto;
+      overflow-x: hidden;
+      transition: transform 0.3s ease;
+    }
+    .sidebar::-webkit-scrollbar { width: 6px; }
+    .sidebar::-webkit-scrollbar-track { background: rgba(255,255,255,.1); }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3); border-radius: 3px; }
+
+    .sidebar-brand { padding: 25px 20px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .sidebar-brand h3 { color: #fff; font-size: 26px; font-weight: 700; margin: 0; letter-spacing: 1px; }
+
+    .sidebar .nav { padding: 20px 0; }
+    .sidebar .nav-item { margin: 0; }
+    .sidebar .nav-category {
+      color: rgba(255,255,255,.5);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 20px 25px 10px;
+      font-weight: 600;
+    }
+    .sidebar .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 14px 25px;
+      color: rgba(255,255,255,.8);
+      text-decoration: none;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+    .sidebar .nav-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .sidebar .nav-link.active { background: rgba(255,255,255,.15); color: #fff; border-left: 3px solid #fff; }
+    .sidebar .nav-link .menu-icon { font-size: 20px; margin-right: 12px; width: 24px; text-align: center; }
+    .sidebar .nav-link .menu-title { font-size: 14px; font-weight: 500; flex: 1; }
+
+    .sidebar .nav-link .menu-arrow {
+      font-size: 8px;
+      margin-left: auto;
+      width: 16px; height: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.3s ease;
+    }
+    .sidebar .nav-link .menu-arrow::before {
+      content: "";
+      width: 6px; height: 6px;
+      background: rgba(255,255,255,.6);
+      border-radius: 50%;
+      display: block;
+      transition: all 0.3s ease;
+    }
+    .sidebar .nav-link[aria-expanded="true"] .menu-arrow { transform: rotate(90deg); }
+    .sidebar .nav-link[aria-expanded="true"] .menu-arrow::before { background: #fff; box-shadow: 0 0 8px rgba(255,255,255,.5); }
+
+    .sidebar .collapse .nav { padding: 0; }
+    .sidebar .sub-menu .nav-link { padding: 12px 25px 12px 60px; font-size: 13px; color: rgba(255,255,255,.7); }
+    .sidebar .sub-menu .nav-link:hover { color: #fff; background: rgba(255,255,255,.08); }
+    .sidebar .sub-menu .nav-link::before {
+      content: "";
+      width: 4px; height: 4px;
+      background: rgba(255,255,255,.5);
+      border-radius: 50%;
+      position: absolute;
+      left: 45px;
+    }
+    .sidebar .sub-menu .nav-link:hover::before { background: #fff; }
+
+    .page-body-wrapper {
+      margin-left: var(--sidebar-width);
+      margin-top: var(--header-height);
+      min-height: calc(100vh - var(--header-height));
+      transition: margin-left 0.3s ease;
+    }
+    .main-content { padding: 30px; overflow-y: auto; max-height: calc(100vh - var(--header-height)); }
+
+    /* Login page (no sidebar, no header) */
+    body.no-sidebar .page-body-wrapper { margin-left: 0; margin-top: 0; min-height: 100vh; }
+    body.no-sidebar .main-content { max-height: none; }
+
+    .dashboard-header h1 { font-size: 22px; font-weight: 700; color: var(--dark-text); margin: 0; line-height: 1.2; }
+    .dashboard-header p { color: var(--light-text); font-size: 13px; margin: 3px 0 0 0; }
+
+    .mobile-menu-btn {
+      display: none;
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: var(--dark-text);
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 8px;
+      transition: background 0.3s ease;
+    }
+    .mobile-menu-btn:hover { background: var(--light-bg); }
+
+    .btn-custom { padding: 10px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; transition: all 0.3s ease; }
+    .btn-cancel { background: var(--light-bg); color: var(--dark-text); border: 1px solid var(--border-color); }
+    .btn-cancel:hover { background: #e9ecef; border-color: #dee2e6; }
+    .btn-logout { background: linear-gradient(135deg, var(--danger-color), #c0392b); color: white; border: none; }
+    .btn-logout:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(231,76,60,.3); color: #fff; }
+
+    @media (max-width: 991px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.show { transform: translateX(0); }
+      .page-body-wrapper { margin-left: 0; }
+      .navbar.default-layout { left: 0; }
+      .mobile-menu-btn { display: block; }
+      .main-content { padding: 20px; }
+    }
+    @media (max-width: 768px) {
+      .dashboard-header h1 { font-size: 18px; }
+      .dashboard-header p { display: none; }
+    }
+    @media (max-width: 576px) {
+      .main-content { padding: 15px; }
+      .navbar.default-layout { padding: 0 15px; }
+    }
+
+    .main-content::-webkit-scrollbar { width: 8px; }
+    .main-content::-webkit-scrollbar-track { background: var(--border-color); }
+    .main-content::-webkit-scrollbar-thumb { background: #bbb; border-radius: 4px; }
+  </style>
+
+  <!-- ============ LOGOUT OVERLAY ============ -->
+  <style>
+    .logout-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,.6);
+      backdrop-filter: blur(4px);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .logout-overlay.show { display: flex; opacity: 1; }
+    .logout-dialog { position: relative; width: 90%; max-width: 500px; transform: scale(0.7); transition: transform .3s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+    .logout-overlay.show .logout-dialog { transform: scale(1); }
+    .logout-content { background: #fff; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
+    .logout-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border-color); background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); }
+    .logout-title { font-size: 20px; font-weight: 700; color: var(--dark-text); display: flex; align-items: center; gap: 12px; margin: 0; }
+    .logout-title i { font-size: 28px; color: var(--warning-color); }
+    .logout-close-btn { background: transparent; border: none; font-size: 24px; color: var(--light-text); cursor: pointer; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: all .3s ease; }
+    .logout-close-btn:hover { background: rgba(0,0,0,.05); color: var(--dark-text); }
+    .logout-body { padding: 24px; font-size: 15px; color: var(--light-text); line-height: 1.6; }
+    .logout-body p { margin: 0; }
+    .logout-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--border-color); background: #fafbfc; }
+    .logout-footer form { margin: 0; }
+    .logout-overlay.hiding { opacity: 0; }
+    .logout-overlay.hiding .logout-dialog { transform: scale(0.7); }
+    @media (max-width: 576px) {
+      .logout-dialog { width: 95%; max-width: none; margin: 0 10px; }
+      .logout-footer { padding: 14px 20px; flex-direction: column-reverse; gap: 10px; }
+      .logout-footer .btn-custom, .logout-footer form { width: 100%; }
+      .logout-footer form .btn-custom { width: 100%; }
+    }
+  </style>
+
+  <!-- ============ INVOICE PAGE COMPONENTS ============ -->
+  <style>
+    .main-content h1 { font-size: 22px; font-weight: 700; margin: 0 0 14px; color: var(--dark-text); }
+    .main-content h2 { font-size: 18px; font-weight: 700; margin: 0 0 14px; color: var(--dark-text); }
+
+    .main-content .card {
+      display: block;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .main-content .btn {
+      display: inline-block;
+      background: var(--primary-color);
+      color: #fff;
+      border: 0;
+      padding: 9px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .main-content .btn:hover { opacity: .9; color: #fff; }
+    .main-content .btn.dark { background: var(--secondary-color); }
+    .main-content .btn.red { background: var(--danger-color); }
+    .main-content .btn.sm { padding: 5px 10px; font-size: 12px; }
+
+    .main-content table.list { width: 100%; border-collapse: collapse; }
+    .main-content table.list th { background: #6c7a89; color: #fff; text-align: left; padding: 9px; font-size: 13px; }
+    .main-content table.list td { padding: 9px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+
+    .main-content .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .main-content .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .main-content .stat { background: #fff; border: 1px solid var(--border-color); border-left: 5px solid var(--primary-color); padding: 16px; border-radius: 6px; box-shadow: var(--shadow-sm); }
+    .main-content .stat b { display: block; font-size: 24px; margin-top: 4px; }
+
+    .main-content label { display: block; font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
+    .main-content input,
+    .main-content select,
+    .main-content textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cfd5db;
+      border-radius: 4px;
+      font: inherit;
+      background: #fff;
+    }
+    .main-content input[type=radio],
+    .main-content input[type=checkbox] { width: auto; }
+    .main-content ul.radios { list-style: none; margin: 0; padding: 0; display: flex; gap: 16px; }
+    .main-content ul.radios label { display: flex; gap: 6px; align-items: center; margin: 0; font-weight: 400; }
+    .main-content .errorlist { color: #d33; list-style: none; margin: 4px 0; padding: 0; font-size: 12px; }
+    .main-content .right { text-align: right; }
+    .main-content .msg { padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; background: #e8f6d0; }
+    .main-content .msg.error { background: #fde2e2; }
+    @media (max-width: 700px) { .main-content .row2 { grid-template-columns: 1fr; } }
+
+    /* Printing an invoice: hide sidebar, header and buttons */
+    @media print {
+      .sidebar, .navbar.default-layout, .toast-container, .logout-overlay, .no-print { display: none !important; }
+      body { background: #fff; }
+      .page-body-wrapper { margin: 0 !important; min-height: 0; }
+      .main-content { padding: 0; max-height: none; overflow: visible; }
+    }
+  </style>
+
+  {% block extra_css %}{% endblock %}
+</head>
+
+<body class="{% if not request.user.is_authenticated %}no-sidebar{% endif %}">
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="toast border-0 shadow-lg mb-3" role="alert" aria-live="assertive" aria-atomic="true" data-bs-autohide="true" data-bs-delay="4500">
+          <div class="toast-body toast-{{ message.tags }}">
+            {% if message.tags == 'success' %}
+              <i class="mdi mdi-check-circle"></i>
+            {% elif message.tags == 'error' or message.tags == 'danger' %}
+              <i class="mdi mdi-close-circle"></i>
+            {% elif message.tags == 'warning' %}
+              <i class="mdi mdi-alert-circle"></i>
+            {% else %}
+              <i class="mdi mdi-information"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  {% if request.user.is_authenticated %}
+
+  <!-- Fixed Header -->
+  <nav class="navbar default-layout">
+    <div class="navbar-menu-wrapper">
+      <div class="d-flex align-items-center">
+        <button class="mobile-menu-btn me-3" id="mobileMenuBtn">
+          <i class="mdi mdi-menu"></i>
+        </button>
+        <div class="dashboard-header">
+          <h1>Invoices</h1>
+          <p>Create and manage your invoices</p>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Fixed Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <h3>VynZora</h3>
+    </div>
+    <ul class="nav flex-column">
+
+      
+
+      <li class="nav-item nav-category">Invoicing</li>
+
+      <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="collapse" href="#invoiceMenu" aria-expanded="false" aria-controls="invoiceMenu">
+          <i class="menu-icon mdi mdi-file-document-outline"></i>
+          <span class="menu-title">Invoices</span>
+          <i class="menu-arrow"></i>
+        </a>
+        <div class="collapse" id="invoiceMenu">
+          <ul class="nav flex-column sub-menu">
+  <li class="nav-item">
+    <a class="nav-link" href="{% url 'invoices:invoice_create' %}">Create Invoice</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link" href="{% url 'invoices:invoice_list' %}">Invoices List</a>
+  </li>
+</ul>
+        </div>
+      </li>
+
+      <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="collapse" href="#invoiceClientMenu" aria-expanded="false" aria-controls="invoiceClientMenu">
+          <i class="menu-icon mdi mdi-account-box-outline"></i>
+          <span class="menu-title">Invoice Clients</span>
+          <i class="menu-arrow"></i>
+        </a>
+        <div class="collapse" id="invoiceClientMenu">
+          <ul class="nav flex-column sub-menu">
+            
+            <li class="nav-item"><a class="nav-link" href="{% url 'invoices:client_list' %}">Client List</a></li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="nav-item nav-category">Account</li>
+      <li class="nav-item">
+        <a class="nav-link" href="#" id="logoutBtn">
+          <i class="menu-icon mdi mdi-logout"></i>
+          <span class="menu-title">Sign Out</span>
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- Logout Confirmation Overlay -->
+  <div class="logout-overlay" id="logoutOverlay">
+    <div class="logout-dialog">
+      <div class="logout-content">
+        <div class="logout-header">
+          <h5 class="logout-title">
+            <i class="mdi mdi-logout-variant"></i>
+            Confirm Logout
+          </h5>
+          <button type="button" class="logout-close-btn" id="logoutCloseBtn">
+            <i class="mdi mdi-close"></i>
+          </button>
+        </div>
+        <div class="logout-body">
+          <p class="mb-0">Are you sure you want to logout? You will need to sign in again to access the invoice panel.</p>
+        </div>
+        <div class="logout-footer">
+          <button type="button" class="btn btn-custom btn-cancel" id="logoutCancelBtn">
+            <i class="mdi mdi-close"></i> Cancel
+          </button>
+          <form method="post" action="{% url 'invoices:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-custom btn-logout">
+              <i class="mdi mdi-logout"></i> Yes, Logout
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+
+  <!-- Main Content Area -->
+  <div class="page-body-wrapper">
+    <div class="main-content">
+      {% block content %}
+      {% endblock %}
+    </div>
+  </div>
+
+  <!-- Bootstrap Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+      // Show toasts
+      document.querySelectorAll('.toast').forEach(function (toastEl) {
+        new bootstrap.Toast(toastEl, { autohide: true, delay: 4500 }).show();
+      });
+
+      // Mobile sidebar
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const sidebar = document.getElementById('sidebar');
+
+      if (mobileMenuBtn && sidebar) {
+        mobileMenuBtn.addEventListener('click', function () {
+          sidebar.classList.toggle('show');
+        });
+
+        document.addEventListener('click', function (event) {
+          if (window.innerWidth <= 991 &&
+              !sidebar.contains(event.target) &&
+              !mobileMenuBtn.contains(event.target)) {
+            sidebar.classList.remove('show');
+          }
+        });
+
+        sidebar.querySelectorAll('.nav-link').forEach(function (link) {
+          link.addEventListener('click', function () {
+            if (window.innerWidth <= 991 && !link.hasAttribute('data-bs-toggle')) {
+              setTimeout(function () { sidebar.classList.remove('show'); }, 300);
+            }
+          });
+        });
+      }
+
+      // Logout confirmation overlay
+      const logoutBtn = document.getElementById('logoutBtn');
+      const logoutOverlay = document.getElementById('logoutOverlay');
+      const logoutCloseBtn = document.getElementById('logoutCloseBtn');
+      const logoutCancelBtn = document.getElementById('logoutCancelBtn');
+
+      if (logoutBtn && logoutOverlay) {
+        function showLogoutOverlay() {
+          logoutOverlay.classList.add('show');
+          document.body.style.overflow = 'hidden';
+        }
+        function hideLogoutOverlay() {
+          logoutOverlay.classList.add('hiding');
+          setTimeout(function () {
+            logoutOverlay.classList.remove('show', 'hiding');
+            document.body.style.overflow = '';
+          }, 300);
+        }
+
+        logoutBtn.addEventListener('click', function (e) { e.preventDefault(); showLogoutOverlay(); });
+        if (logoutCloseBtn) logoutCloseBtn.addEventListener('click', hideLogoutOverlay);
+        if (logoutCancelBtn) logoutCancelBtn.addEventListener('click', hideLogoutOverlay);
+        logoutOverlay.addEventListener('click', function (e) { if (e.target === logoutOverlay) hideLogoutOverlay(); });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && logoutOverlay.classList.contains('show')) hideLogoutOverlay();
+        });
+      }
+    });
+  </script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+
+</html>

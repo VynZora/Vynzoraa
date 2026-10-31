@@ -1,0 +1,366 @@
+{% extends 'invoices/base.html' %}
+{% block title %}Invoices | VynZora{% endblock %}
+
+{% block extra_css %}
+<style>
+  .il {
+    --brand:#667eea; --brand-2:#764ba2;
+    --grad:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+    --soft:#f3f1fb; --line:#e5e7eb; --ink:#1f2937; --muted:#6b7280;
+  }
+  .il .card-box { background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 4px 18px rgba(118,75,162,.08); }
+  .il .sec-head { background:var(--grad); color:#fff; padding:16px 24px; font-size:16px; font-weight:700;
+                  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+  .il .sec-body { padding:20px 24px 24px; }
+  .il .btn { background:var(--grad); border:0; color:#fff; border-radius:10px; font-weight:600; }
+  .il .btn.light { background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.5); }
+  .il .btn.dark { background:#fff; color:var(--brand-2); border:1px solid #e3def5; }
+  .il .btn:hover { filter:brightness(1.06); }
+
+  /* ===== filters ===== */
+  .il .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;
+                 background:var(--soft); border:1px solid #e3def5; border-radius:12px; padding:14px; margin-bottom:14px; }
+  .il .filters label { display:block; font-size:11px; font-weight:700; color:var(--brand-2); margin-bottom:4px; }
+  .il .filters input, .il .filters select {
+    width:100%; background:#fff; border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:13px; color:var(--ink);
+  }
+  .il .filters input:focus, .il .filters select:focus { outline:0; border-color:var(--brand); box-shadow:0 0 0 3px rgba(102,126,234,.18); }
+  .il .filters .f-search { grid-column:span 2; }
+  .il .filters .f-reset { display:flex; align-items:end; }
+  .il .filters .f-reset .btn { width:100%; padding:9px 14px; font-size:13px; }
+  .il .count { font-size:12px; color:var(--muted); margin-bottom:10px; }
+  @media (max-width:760px) { .il .filters .f-search { grid-column:1 / -1; } }
+
+  /* product dropdown */
+  .il .pf-box { position:relative; }
+  .il .pf-box input { padding-right:34px; cursor:pointer;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; }
+  .il .pf-list { position:absolute; left:0; right:0; top:100%; z-index:60; background:#fff; border:1px solid var(--line);
+    border-radius:10px; margin-top:4px; max-height:220px; overflow-y:auto; display:none; box-shadow:0 10px 24px rgba(0,0,0,.12); }
+  .il .pf-list div { padding:9px 14px; font-size:13px; cursor:pointer; color:var(--ink); }
+  .il .pf-list div:hover { background:var(--soft); }
+  .il .pf-list .none { color:#9ca3af; cursor:default; }
+  .il .pf-list .all { font-weight:700; color:var(--brand-2); }
+
+  .il table.list { width:100%; border-collapse:collapse; font-size:13px; }
+  .il table.list thead th { background:var(--soft); color:var(--brand-2); font-size:12px; font-weight:700; padding:11px 12px; text-align:left; white-space:nowrap; }
+  .il table.list td { padding:12px; border-bottom:1px solid #f1f2f4; vertical-align:middle; color:var(--ink); }
+  .il table.list tbody tr:hover { background:#faf9fe; }
+  .il table.list th.right, .il table.list td.right { text-align:right; white-space:nowrap; }
+  .il table.list td, .il table.list th { vertical-align:middle; }
+  .il .num { font-weight:700; color:var(--brand-2); }
+  .il .acts { display:flex; gap:6px; flex-wrap:nowrap; align-items:center; }
+  .il .acts .btn { display:inline-flex; flex-direction:row; align-items:center; justify-content:center;
+                   gap:5px; white-space:nowrap; padding:7px 12px; font-size:12px; line-height:1.2; width:auto; height:auto; }
+  .il .acts .btn i { font-size:14px; line-height:1; margin:0; }
+
+  .badge-s { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+  .badge-s.paid { background:#dcfce7; color:#15803d; }
+  .badge-s.partial { background:#fef3c7; color:#b45309; }
+  .badge-s.unpaid { background:#fee2e2; color:#b91c1c; }
+
+  /* modal */
+  .il-modal .modal-content { border:0; border-radius:16px; overflow:hidden; }
+  .il-modal .m-head { background:var(--grad); color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
+  .il-modal .m-head h5 { margin:0; font-size:17px; font-weight:700; }
+  .il-modal .m-body { padding:20px 24px; }
+  .il-modal .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px 20px; margin-bottom:18px; font-size:13px; color:var(--ink); }
+  .il-modal .info-grid small { display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
+  .il-modal .info-grid div { white-space:pre-line; }
+  .il-modal h6 { font-size:13px; font-weight:700; color:var(--brand-2); margin:16px 0 8px; }
+  .il-modal table.items { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .il-modal table.items th { background:var(--soft); color:var(--brand-2); padding:9px 10px; text-align:left; font-size:12px; }
+  .il-modal table.items td { padding:10px; border-bottom:1px solid #f1f2f4; vertical-align:top; }
+  .il-modal .r { text-align:right; }
+  .il-modal .sub { font-size:11px; color:var(--muted); white-space:pre-line; }
+  .il-modal .tot { margin-left:auto; max-width:340px; margin-top:14px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .il-modal .tot div { display:flex; justify-content:space-between; padding:8px 14px; font-size:13px; border-bottom:1px solid #f1f2f4; }
+  .il-modal .tot .grand { background:var(--grad); color:#fff; font-weight:700; border-bottom:0; }
+  .il-modal .tot .bal { background:var(--soft); color:var(--brand-2); font-weight:700; border-bottom:0; }
+  .il-modal .m-foot { padding:14px 24px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+  @media (max-width:760px) { .il .sec-body { padding:14px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="il">
+  <div class="card-box">
+    <div class="sec-head">
+      <span><i class="mdi mdi-file-document-multiple-outline"></i> Invoices</span>
+      <a href="{% url 'invoices:invoice_create' %}" class="btn light"><i class="mdi mdi-plus"></i> Create Invoice</a>
+    </div>
+    <div class="sec-body">
+
+      <!-- ===== Filters ===== -->
+      <div class="filters">
+        <div class="f-search">
+          <label for="fSearch">Search</label>
+          <input type="text" id="fSearch" placeholder="Invoice number, client, reference...">
+        </div>
+        <div>
+          <label for="fClient">Client</label>
+          <select id="fClient">
+            <option value="">All clients</option>
+            {% for c in filter_clients %}
+            <option value="{{ c.pk }}">{{ c.organization_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="pf-box">
+          <label for="fProduct">Product</label>
+          <input type="text" id="fProduct" placeholder="All products" autocomplete="off">
+          <div class="pf-list" id="pfList"></div>
+        </div>
+        <div>
+          <label for="fStatus">Status</label>
+          <select id="fStatus">
+            <option value="">All status</option>
+            <option value="paid">Paid</option>
+            <option value="partial">Partial</option>
+            <option value="unpaid">Unpaid</option>
+          </select>
+        </div>
+        <div>
+          <label for="fFrom">Date from</label>
+          <input type="date" id="fFrom">
+        </div>
+        <div>
+          <label for="fTo">Date to</label>
+          <input type="date" id="fTo">
+        </div>
+        <div class="f-reset">
+          <button type="button" class="btn dark" id="fReset"><i class="mdi mdi-filter-remove-outline"></i> Reset</button>
+        </div>
+      </div>
+
+      <div class="count" id="fCount"></div>
+
+      <div style="overflow-x:auto">
+        <table class="list" id="invTable">
+          <thead>
+            <tr>
+              <th>Invoice No</th>
+              <th>Client</th>
+              <th>Created Date</th>
+              <th>Due Date</th>
+              <th class="right">Total</th>
+              <th class="right">Advance</th>
+              <th class="right">Paid</th>
+              <th class="right">Balance</th>
+              <th>Status</th>
+              <th style="width:250px">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr class="inv-row"
+                data-client="{{ inv.client_id }}"
+                data-status="{% if inv.balance <= 0 %}paid{% elif inv.paid > 0 or inv.advance > 0 %}partial{% else %}unpaid{% endif %}"
+                data-date="{{ inv.date|date:'Y-m-d' }}"
+                data-products="{% for it in inv.items %}{{ it.product }}||{% endfor %}"
+                data-text="{{ inv.number }} {{ inv.client.organization_name }} {{ inv.reference }}">
+              <td class="num">{{ inv.number }}</td>
+              <td>{{ inv.client.organization_name }}</td>
+              <td>{{ inv.date|date:"d-m-Y" }}</td>
+              <td>{{ inv.due_date|date:"d-m-Y"|default:"-" }}</td>
+              <td class="right">₹ {{ inv.grand_total|floatformat:2 }}</td>
+              <td class="right">₹ {{ inv.advance|floatformat:2 }}</td>
+              <td class="right">₹ {{ inv.paid|floatformat:2 }}</td>
+              <td class="right">₹ {{ inv.balance|floatformat:2 }}</td>
+              <td>
+                {% if inv.balance <= 0 %}<span class="badge-s paid">Paid</span>
+                {% elif inv.paid > 0 or inv.advance > 0 %}<span class="badge-s partial">Partial</span>
+                {% else %}<span class="badge-s unpaid">Unpaid</span>{% endif %}
+              </td>
+              <td>
+                <div class="acts">
+                  <button type="button" class="btn btn-sm view-inv" data-slug="{{ inv.slug }}"><i class="mdi mdi-eye"></i> View</button>
+                  <a class="btn btn-sm dark" target="_blank" rel="noopener" href="{% url 'invoices:invoice_detail' inv.slug %}?download=1"><i class="mdi mdi-download"></i> Download</a>
+                  <a class="btn btn-sm dark" href="{% url 'invoices:invoice_edit' inv.slug %}"><i class="mdi mdi-pencil"></i></a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="10" class="text-center text-muted" style="padding:30px">No invoices yet.</td></tr>
+            {% endfor %}
+            <tr id="noMatch" style="display:none">
+              <td colspan="10" class="text-center text-muted" style="padding:30px">No invoices match the selected filters.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Full invoice details modal ===== -->
+<div class="modal fade il il-modal" id="invModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="m-head">
+        <h5 id="mTitle">Invoice</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="m-body" id="mBody"></div>
+      <div class="m-foot">
+        <a id="mEdit" href="#" class="btn dark"><i class="mdi mdi-pencil"></i> Edit</a>
+        <a id="mPage" href="#" class="btn dark"><i class="mdi mdi-open-in-new"></i> Open Invoice Page</a>
+        <a id="mDownload" href="#" target="_blank" rel="noopener" class="btn"><i class="mdi mdi-download"></i> Download</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ invoice_data|json_script:"invData" }}
+{{ filter_products|json_script:"prodData" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const $ = id => document.getElementById(id);
+  const DATA = JSON.parse($('invData').textContent || '{}');
+  const PRODUCTS = JSON.parse($('prodData').textContent || '[]');
+  const modal = new bootstrap.Modal($('invModal'));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- Invoice details modal ---------- */
+  function show(slug) {
+    const i = DATA[slug];
+    if (!i) return;
+    $('mTitle').textContent = 'Invoice ' + i.number;
+    $('mEdit').href = i.edit_url;
+    $('mPage').href = i.detail_url;
+    $('mDownload').href = i.detail_url + '?download=1';
+
+    const info = [
+      ['Invoice Number', i.number], ['Created Date', i.date], ['Due Date', i.due_date || '-'],
+      ['Reference', i.reference || '-'], ['Client', i.client_name], ['Contact', i.client_contact || '-'],
+      ['Bill To', i.client_address || '-'], ['Status', i.status]
+    ];
+    let html = '<div class="info-grid">' +
+      info.map(r => '<div><small>' + r[0] + '</small>' + esc(r[1]) + '</div>').join('') + '</div>';
+
+    if (i.head_note) html += '<h6>Head Note</h6><div class="sub">' + esc(i.head_note) + '</div>';
+
+    html += '<h6>Items</h6><div style="overflow-x:auto"><table class="items"><thead><tr>' +
+      '<th>Product</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>' +
+      i.items.map(r =>
+        '<tr><td><b>' + esc(r.product) + '</b>' + (r.hsn ? ' <span class="sub">HSN ' + esc(r.hsn) + '</span>' : '') +
+        (r.description ? '<div class="sub">' + esc(r.description) + '</div>' : '') +
+        r.custom.map(x => '<div class="sub">' + esc(x.label) + ': ' + esc(x.value) + '</div>').join('') + '</td>' +
+        '<td class="r">' + esc(r.qty) + ' ' + esc(r.unit) + '</td>' +
+        '<td class="r">₹ ' + esc(r.rate) + '</td>' +
+        '<td class="r">₹ ' + esc(r.amount) + '</td></tr>'
+      ).join('') + '</tbody></table></div>';
+
+    html += '<div class="tot">' +
+      '<div><span>Sub Total</span><span>₹ ' + esc(i.subtotal) + '</span></div>' +
+      '<div><span>Discount</span><span>- ₹ ' + esc(i.discount) + '</span></div>' +
+      i.taxes.map(t => '<div><span>' + esc(t.name) + (t.percent ? ' (' + esc(t.percent) + '%)' : '') + '</span><span>₹ ' + esc(t.amount) + '</span></div>').join('') +
+      '<div><span>Total Tax</span><span>₹ ' + esc(i.tax_total) + '</span></div>' +
+      '<div><span>Shipping</span><span>₹ ' + esc(i.shipping) + '</span></div>' +
+      '<div><span>Adjustment</span><span>₹ ' + esc(i.adjustment) + '</span></div>' +
+      '<div class="grand"><span>Grand Total</span><span>₹ ' + esc(i.grand_total) + '</span></div>' +
+      '<div><span>Advance</span><span>₹ ' + esc(i.advance) + '</span></div>' +
+      '<div><span>Paid</span><span>₹ ' + esc(i.paid) + '</span></div>' +
+      '<div class="bal"><span>Balance</span><span>₹ ' + esc(i.balance) + '</span></div></div>';
+
+    if (i.terms) html += '<h6>Terms &amp; Conditions</h6><div class="sub">' + esc(i.terms) + '</div>';
+
+    $('mBody').innerHTML = html;
+    modal.show();
+  }
+
+  document.querySelectorAll('.view-inv').forEach(b =>
+    b.addEventListener('click', function () { show(this.dataset.slug); }));
+
+  /* ---------- Filters ---------- */
+  const rows = Array.from(document.querySelectorAll('#invTable tbody tr.inv-row'));
+  const fSearch = $('fSearch'), fClient = $('fClient'), fProduct = $('fProduct'),
+        fStatus = $('fStatus'), fFrom = $('fFrom'), fTo = $('fTo');
+
+  // ignore capitals and spaces: "Digital Marketing" = "digitalmarketing"
+  const normProd = s => s.toLowerCase().replace(/\s+/g, '');
+
+  function applyFilters() {
+    const q = fSearch.value.trim().toLowerCase();
+    const client = fClient.value;
+    const product = normProd(fProduct.value.trim());
+    const status = fStatus.value;
+    const from = fFrom.value;   // YYYY-MM-DD strings compare correctly
+    const to = fTo.value;
+    let shown = 0;
+
+    rows.forEach(tr => {
+      const d = tr.dataset;
+      let ok = true;
+      if (q && !d.text.toLowerCase().includes(q)) ok = false;
+      if (ok && client && d.client !== client) ok = false;
+      // contains-match, so typing part of a name works
+      if (ok && product && !d.products.split('||').some(p => normProd(p).includes(product))) ok = false;
+      if (ok && status && d.status !== status) ok = false;
+      if (ok && from && d.date < from) ok = false;
+      if (ok && to && d.date > to) ok = false;
+      tr.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+
+    const nm = $('noMatch');
+    if (nm) nm.style.display = (rows.length && !shown) ? '' : 'none';
+    $('fCount').textContent = rows.length ? ('Showing ' + shown + ' of ' + rows.length + ' invoices') : '';
+  }
+
+  [fSearch, fClient, fStatus, fFrom, fTo].forEach(el => {
+    el.addEventListener('input', applyFilters);
+    el.addEventListener('change', applyFilters);
+  });
+  fProduct.addEventListener('input', applyFilters);
+
+  /* ---------- Product dropdown (pick from list or type anything) ---------- */
+  const pfList = $('pfList');
+
+  function renderProducts(q) {
+    const key = normProd(q || '');
+    const matches = PRODUCTS.filter(p => normProd(p.label).includes(key));
+    pfList.innerHTML = '';
+
+    const all = document.createElement('div');
+    all.className = 'all';
+    all.textContent = 'All products';
+    all.onclick = () => { fProduct.value = ''; pfList.style.display = 'none'; applyFilters(); };
+    pfList.appendChild(all);
+
+    if (!matches.length) {
+      const n = document.createElement('div');
+      n.className = 'none';
+      n.textContent = 'No match (the typed text will still filter)';
+      pfList.appendChild(n);
+    }
+    matches.forEach(p => {
+      const d = document.createElement('div');
+      d.textContent = p.label;
+      d.onclick = () => { fProduct.value = p.label; pfList.style.display = 'none'; applyFilters(); };
+      pfList.appendChild(d);
+    });
+    pfList.style.display = 'block';
+  }
+
+  fProduct.addEventListener('focus', () => renderProducts(''));   // click = show ALL products
+  fProduct.addEventListener('click', () => { if (pfList.style.display === 'none') renderProducts(''); });
+  fProduct.addEventListener('input', () => renderProducts(fProduct.value)); // typing = narrow the list
+  document.addEventListener('click', e => { if (!e.target.closest('.pf-box')) pfList.style.display = 'none'; });
+
+  /* ---------- Reset ---------- */
+  $('fReset').addEventListener('click', function () {
+    fSearch.value = ''; fClient.value = ''; fProduct.value = '';
+    fStatus.value = ''; fFrom.value = ''; fTo.value = '';
+    pfList.style.display = 'none';
+    applyFilters();
+  });
+
+  applyFilters();
+});
+</script>
+{% endblock %}

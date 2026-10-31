@@ -1,0 +1,591 @@
+{% extends 'invoices/base.html' %}
+{% block title %}{% if editing %}Edit Invoice{% else %}Create Invoice{% endif %} | VynZora{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ===== theme: change colours here (purple gradient) ===== */
+  .inv-wrap {
+    --brand:#667eea;
+    --brand-2:#764ba2;
+    --grad:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+    --brand-soft:#f3f1fb;
+    --brand-line:#e3def5;
+    --field-bg:#f8f9fa;
+    --field-line:#e5e7eb;
+    --ink:#1f2937;
+    background:#fff; border:1px solid var(--field-line); border-radius:16px; padding:0; overflow:hidden;
+    box-shadow:0 4px 18px rgba(118,75,162,.08);
+  }
+  .page-title { font-size:20px; font-weight:700; color:var(--ink); margin:0 0 14px; }
+
+  /* gradient section header (like the Website Information card) */
+  .sec-head { background:var(--grad); color:#fff; padding:16px 24px; font-size:16px; font-weight:700;
+              display:flex; align-items:center; gap:10px; }
+  .sec-body { padding:20px 24px 24px; }
+
+  .inv-wrap label { font-size:12px; font-weight:600; color:var(--ink); margin:10px 0 5px; display:block; }
+  .inv-wrap input:not([type=checkbox]):not([type=file]), .inv-wrap select, .inv-wrap textarea {
+    width:100%; background:var(--field-bg); border:1px solid var(--field-line); border-radius:10px;
+    padding:10px 14px; font-size:13px; color:var(--ink);
+  }
+  .inv-wrap input:disabled { color:#9ca3af; }
+  .inv-wrap input:focus, .inv-wrap select:focus, .inv-wrap textarea:focus {
+    outline:0; border-color:var(--brand); box-shadow:0 0 0 3px rgba(102,126,234,.18); background:#fff;
+  }
+  .inv-wrap .btn { background:var(--grad); border:0; color:#fff; border-radius:10px; font-weight:600; padding:9px 18px; }
+  .inv-wrap .btn.dark { background:#fff; color:var(--brand-2); border:1px solid var(--brand-line); }
+  .inv-wrap .btn:hover { filter:brightness(1.06); }
+
+  .party small { display:block; font-weight:700; font-size:12px; color:var(--brand-2); }
+  .party span { font-size:12px; white-space:pre-line; color:#6b7280; }
+
+  .client-box { position:relative; }
+  .client-list { position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid var(--field-line);
+                 max-height:220px; overflow-y:auto; display:none; box-shadow:0 10px 24px rgba(0,0,0,.12); border-radius:10px; margin-top:4px; }
+  .client-list div { padding:9px 14px; font-size:13px; cursor:pointer; }
+  .client-list div:hover { background:var(--brand-soft); }
+  .client-list .none { color:#9ca3af; cursor:default; }
+
+  .bar { display:flex; align-items:center; justify-content:space-between; border:1px solid var(--field-line);
+         border-radius:10px; padding:10px 14px; margin-top:16px; font-size:13px; font-weight:600; background:#fff; }
+  .link-btn { background:none; border:0; color:var(--brand-2); font-weight:600; font-size:13px; cursor:pointer; padding:0; }
+  .link-btn:hover { text-decoration:underline; }
+
+  /* items */
+  .items-box { background:var(--brand-soft); border:1px solid var(--brand-line); border-radius:12px; margin-top:16px; overflow:hidden; }
+  .items-head, .item-row { display:grid; grid-template-columns:3fr 1fr 1fr 1fr 1.2fr 50px; gap:10px; align-items:start; }
+  .items-head { background:var(--grad); color:#fff; font-size:12px; font-weight:700; padding:12px; }
+  .item-row { padding:12px; border-bottom:1px solid var(--brand-line); }
+  .item-row .amount { text-align:center; padding-top:8px; font-size:13px; }
+  .item-row .amount small { display:block; color:#6b7280; font-size:11px; margin-top:2px; }
+  .item-custom { grid-column:1 / -1; display:none; }
+  .item-custom.open { display:block; }
+  .add-item { display:block; width:calc(100% - 24px); margin:12px; padding:11px; border:0; border-radius:10px;
+              background:var(--grad); color:#fff; font-weight:600; font-size:13px; cursor:pointer; }
+  .add-item:hover { filter:brightness(1.06); }
+  .del-btn { background:none; border:0; color:#ef4444; font-size:18px; cursor:pointer; padding-top:4px; }
+
+  /* panels + totals */
+  .panel-title { background:var(--brand-soft); color:var(--brand-2); padding:10px 14px; font-size:12px; font-weight:700;
+                 display:flex; justify-content:space-between; align-items:center; border:1px solid var(--brand-line); border-radius:10px 10px 0 0; }
+  .panel-body { border:1px solid var(--field-line); border-top:0; padding:12px; background:#fff; border-radius:0 0 10px 10px; }
+  .totals { border:1px solid var(--field-line); border-radius:12px; overflow:hidden; align-self:flex-start; }
+  .totals .t-row { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; font-size:13px; border-bottom:1px solid #f1f2f4; }
+  .totals .t-row.shade { background:var(--brand-soft); font-weight:700; color:var(--brand-2); }
+  .totals .t-row.grand { background:var(--grad); color:#fff; font-weight:700; border-bottom:0; }
+  .totals .t-row input { width:120px; text-align:right; }
+  .totals .t-row small { color:#9ca3af; display:block; font-size:11px; }
+  .cf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-bottom:6px; }
+  .mf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-top:6px; align-items:center; }
+  .chg-row { display:grid; grid-template-columns:1fr 110px 30px; gap:6px; margin-bottom:6px; align-items:center; }
+  .sign-preview { max-height:70px; margin-top:8px; display:none; }
+
+  .success-ico { font-size:64px; color:#22c55e; line-height:1; }
+
+  @media (max-width:760px) {
+    .items-head { display:none; }
+    .item-row { grid-template-columns:1fr 1fr; }
+    .item-row > div:first-child { grid-column:1 / -1; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2 class="page-title">{% if editing %}Edit Invoice{% else %}Create Invoice{% endif %}</h2>
+
+<form id="invoiceForm" method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  <div id="formErrors" class="msg error" style="display:none"></div>
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="inv-wrap">
+    <div class="sec-head"><i class="mdi mdi-file-document-outline"></i> Invoice Information</div>
+    <div class="sec-body">
+
+    <!-- ===== Top: client + invoice details ===== -->
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <label>Client Name <span style="color:#ef4444">*</span></label>
+        <div class="d-flex gap-2">
+          <div class="client-box flex-grow-1">
+            <input type="text" id="clientSearch" placeholder="Search & Select Client" autocomplete="off">
+            <div class="client-list" id="clientList"></div>
+            <div style="display:none">{{ form.client }}</div>
+          </div>
+          <button type="button" class="btn dark" data-bs-toggle="modal" data-bs-target="#clientModal" style="white-space:nowrap">
+            <i class="mdi mdi-plus"></i> New Client
+          </button>
+        </div>
+        <div class="row mt-3 party">
+          <div class="col-6"><small>Bill To:</small><span id="billTo">N/A</span></div>
+          <div class="col-6"><small>Ship To:</small><span id="shipTo">N/A</span></div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="row">
+          <div class="col-6">
+            <label>Invoice Date</label>
+            <input type="date" name="date" value="{{ form.date.value|date:'Y-m-d' }}" required>
+          </div>
+          <div class="col-6">
+            <label>Reference</label>
+            <input type="text" name="reference" maxlength="100" value="{{ form.reference.value|default_if_none:'' }}" placeholder="#">
+          </div>
+          <div class="col-6">
+            <label>Invoice Number</label>
+            <input type="text" value="{% if editing %}{{ form.instance.number }}{% else %}Auto generated{% endif %}" disabled>
+          </div>
+          <div class="col-6">
+            <label>Due Date</label>
+            <input type="date" name="due_date" value="{{ form.due_date.value|date:'Y-m-d' }}">
+          </div>
+
+          <!-- Optional custom column: label + value, printed under Date on the invoice -->
+          <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center" style="margin-top:10px">
+              <label style="margin:0">Custom Column <span style="color:#9ca3af;font-weight:400">(optional)</span></label>
+              <button type="button" class="link-btn" id="addMf"><i class="mdi mdi-plus-circle-outline"></i> Add</button>
+            </div>
+            <div id="mfBox">
+              {% for m in meta_fields %}
+              <div class="mf-row">
+                <input type="text" name="mf_label" placeholder="Label e.g. Customer GST" value="{{ m.label }}">
+                <input type="text" name="mf_value" placeholder="Value" value="{{ m.value }}">
+                <button type="button" class="del-btn remove-mf"><i class="mdi mdi-close"></i></button>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Head note ===== -->
+    <div class="bar">
+      <button type="button" class="link-btn" id="headNoteToggle" style="color:#1f2937"><i class="mdi mdi-plus-circle-outline"></i> Add Head Note</button>
+      <button type="button" class="link-btn" id="headNoteClear">Clear</button>
+    </div>
+    <div id="headNoteBox" style="display:none; margin-top:8px;">
+      <textarea name="head_note" rows="2" placeholder="Head note">{{ form.head_note.value|default_if_none:'' }}</textarea>
+    </div>
+
+    <!-- ===== Items ===== -->
+    <div class="items-box">
+      <div class="items-head">
+        <div>Product</div><div>Qty</div><div>Rate</div><div>GST %</div><div class="text-center">Amount</div><div class="text-center">Action</div>
+      </div>
+      <div id="itemRows">
+        {% for it in items %}
+        <div class="item-row">
+          <div>
+            <input type="text" name="product" placeholder="Type or Select item" value="{{ it.product|default:'' }}">
+            <textarea name="description" rows="2" placeholder="Description" class="mt-2">{{ it.description|default:'' }}</textarea>
+          </div>
+          <div>
+            <input type="number" step="any" min="0" name="qty" class="qty" value="{{ it.qty|default:'1' }}">
+            <input type="text" name="unit" placeholder="Unit" class="mt-2" value="{{ it.unit|default:'' }}">
+            <input type="text" name="hsn" placeholder="HSN Code" class="mt-2" value="{{ it.hsn|default:'' }}">
+          </div>
+          <div><input type="number" step="any" min="0" name="rate" class="rate" value="{{ it.rate|default:'0' }}"></div>
+          <div><input type="number" step="any" min="0" name="item_tax" class="item-tax" placeholder="0" value="{{ it.tax|default:'0' }}"></div>
+          <div class="amount">₹ <span class="amt">0.00</span><small>GST ₹ <span class="gst-amt">0.00</span></small></div>
+          <div class="text-center"><button type="button" class="del-btn remove-item"><i class="mdi mdi-delete"></i></button></div>
+          <div class="item-custom {% if it.custom_text %}open{% endif %}">
+            <input type="text" name="item_custom" placeholder="Custom fields  e.g.  Size: XL; Color: Red" value="{{ it.custom_text|default:'' }}">
+          </div>
+          <div style="grid-column:1/-1">
+            <button type="button" class="link-btn toggle-custom"><i class="mdi mdi-plus-circle-outline"></i> Custom Field</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="add-item" id="addItem"><i class="mdi mdi-plus-circle-outline"></i> Add Item</button>
+    </div>
+
+    <!-- ===== Bottom: terms/custom + totals ===== -->
+    <div class="row g-3 mt-2">
+      <div class="col-lg-6">
+        <div class="panel-title">Terms and Conditions</div>
+        <div class="panel-body">
+          <textarea name="terms" rows="4" placeholder="No terms added. Type your terms and conditions here.">{{ form.terms.value|default_if_none:'' }}</textarea>
+        </div>
+
+        <div class="panel-title mt-3" style="border-radius:10px 10px 0 0">
+          <span>Custom Field</span>
+          <button type="button" class="link-btn" id="addCf"><i class="mdi mdi-plus-circle-outline"></i> Add</button>
+        </div>
+        <div class="panel-body" id="cfBox">
+          {% for cf in custom_fields %}
+          <div class="cf-row">
+            <input type="text" name="cf_label" placeholder="Label" value="{{ cf.label }}">
+            <input type="text" name="cf_value" placeholder="Value" value="{{ cf.value }}">
+            <button type="button" class="del-btn remove-row"><i class="mdi mdi-close"></i></button>
+          </div>
+          {% endfor %}
+          <div class="text-center text-muted" id="cfEmpty" style="font-size:13px; {% if custom_fields %}display:none{% endif %}">No Records Found</div>
+        </div>
+
+        <div class="panel-title mt-3">Signature</div>
+        <div class="panel-body">
+          <input type="file" name="signature" id="signature" accept="image/*">
+          {% if form.instance.signature %}
+            <img src="{{ form.instance.signature.url }}" class="sign-preview" style="display:block" id="signPreview" alt="Signature">
+          {% else %}
+            <img class="sign-preview" id="signPreview" alt="Signature">
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+      <div class="totals">
+        <div class="t-row shade"><span>Sub Total</span><span>₹ <b id="subTotal">0.00</b></span></div>
+        <div class="t-row">
+          <span>Discount (%)</span>
+          <span class="d-flex align-items-center gap-2">
+            <input type="number" step="any" min="0" max="100" name="discount_percent" id="discount" value="{{ form.discount_percent.value|default:'0' }}">
+            <span>₹ <b id="discAmt">0.00</b></span>
+          </span>
+        </div>
+
+        <!-- GST is entered per item; here it is shown as one combined total -->
+        <div class="t-row">
+          <span>GST (combined)<small>Added up from each item's GST %</small></span>
+          <span>₹ <b id="taxAmt">0.00</b></span>
+        </div>
+
+        <div class="t-row"><span>Shipping Charges</span><input type="number" step="any" name="shipping" id="shipping" value="{{ form.shipping.value|default:'0' }}"></div>
+
+        <!-- Extra charges (custom fields that add to the total) -->
+        <div class="t-row" style="display:block">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span>Other Charges<small>e.g. Packing, Handling, Service fee</small></span>
+            <button type="button" class="link-btn" id="addCharge"><i class="mdi mdi-plus-circle-outline"></i> Add Field</button>
+          </div>
+          <div id="chargeBox">
+            {% for c in charges %}
+            <div class="chg-row">
+              <input type="text" name="charge_label" placeholder="Label" value="{{ c.label }}">
+              <input type="number" step="any" name="charge_amount" class="chg-amt" placeholder="0" value="{{ c.amount }}">
+              <button type="button" class="del-btn remove-charge"><i class="mdi mdi-close"></i></button>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="t-row">
+          <span>Adjustment / Round Off</span>
+          <span class="d-flex gap-2 align-items-center">
+            <button type="button" class="btn sm" id="adjSign" title="Toggle + / -" style="padding:8px 12px">+/−</button>
+            <input type="number" step="any" name="adjustment" id="adjustment" value="{{ form.adjustment.value|default:'0' }}">
+          </span>
+        </div>
+        <div class="t-row grand"><span>Grand Total</span><span>₹ <b id="grandTotal">0.00</b></span></div>
+
+        <!-- Advance received before / with the order (deducted from the balance) -->
+        <div class="t-row"><span>Advance<small>Amount received in advance</small></span><input type="number" step="any" min="0" name="advance" id="advance" value="{{ form.advance.value|default:'0' }}"></div>
+
+        <div class="t-row"><span>Paid</span><input type="number" step="any" min="0" name="paid" id="paid" value="{{ form.paid.value|default:'0' }}"></div>
+        <div class="t-row shade" style="border-bottom:0"><span>Balance</span><span>₹ <b id="balance">0.00</b></span></div>
+      </div>
+      </div>
+    </div>
+
+    <div class="text-end mt-4">
+      <a href="{% url 'invoices:invoice_list' %}" class="btn dark">Cancel</a>
+      <button type="submit" class="btn" id="saveBtn"><i class="mdi mdi-content-save"></i> {% if editing %}Update{% else %}Save{% endif %} Invoice</button>
+    </div>
+    </div><!-- /sec-body -->
+  </div>
+</form>
+
+<!-- ===== New client modal ===== -->
+<div class="modal fade" id="clientModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content inv-wrap" style="border-radius:16px">
+      <form id="clientForm" method="post">
+        {% csrf_token %}
+        <div class="sec-head" style="justify-content:space-between">
+          <span>Add New Client</span>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body sec-body">
+          <div id="clientErrors" class="msg error" style="display:none"></div>
+          <div class="row2">
+            <div><label>Organization Name *</label><input type="text" name="organization_name" required></div>
+            <div><label>Client Name</label><input type="text" name="client_name"></div>
+            <div><label>Email</label><input type="email" name="email"></div>
+            <div><label>Contact Number</label><input type="text" name="contact_number"></div>
+            <div><label>Address</label><textarea name="address" rows="2"></textarea></div>
+            <div><label>Shipping Address</label><textarea name="shipping_address" rows="2"></textarea></div>
+            <div><label>TAX ID</label><input type="text" name="tax_id"></div>
+            <div><label>Credit Limit</label><input type="number" step="0.01" name="credit_limit" value="0"></div>
+          </div>
+          <label>Business Details</label>
+          <textarea name="business_details" rows="2"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn dark" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn" id="clientSaveBtn">Save Client</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Success modal ===== -->
+<div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content inv-wrap text-center p-3" style="border-radius:16px">
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+              style="position:absolute; top:14px; right:14px; z-index:5"></button>
+      <div class="modal-body">
+        <div class="success-ico"><i class="mdi mdi-check-circle"></i></div>
+        <h4 class="mt-2">Invoice Saved Successfully</h4>
+        <p class="text-muted mb-1">Invoice Number: <b id="sNumber"></b></p>
+        <p class="text-muted mb-1">Client: <b id="sClient"></b></p>
+        <p class="text-muted">Grand Total: <b id="sTotal"></b></p>
+        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+          <a id="sDownload" href="#" target="_blank" class="btn"><i class="mdi mdi-download"></i> Download Invoice</a>
+          <a id="sView" href="#" class="btn dark"><i class="mdi mdi-eye"></i> View Invoice</a>
+          <a href="{% url 'invoices:invoice_create' %}" class="btn dark"><i class="mdi mdi-plus"></i> Create Another</a>
+          <button type="button" class="btn dark" data-bs-dismiss="modal"><i class="mdi mdi-close"></i> Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- hidden row template -->
+<template id="itemTpl">
+  <div class="item-row">
+    <div>
+      <input type="text" name="product" placeholder="Type or Select item">
+      <textarea name="description" rows="2" placeholder="Description" class="mt-2"></textarea>
+    </div>
+    <div>
+      <input type="number" step="any" min="0" name="qty" class="qty" value="1">
+      <input type="text" name="unit" placeholder="Unit" class="mt-2">
+      <input type="text" name="hsn" placeholder="HSN Code" class="mt-2">
+    </div>
+    <div><input type="number" step="any" min="0" name="rate" class="rate" value="0"></div>
+    <div><input type="number" step="any" min="0" name="item_tax" class="item-tax" placeholder="0" value="0"></div>
+    <div class="amount">₹ <span class="amt">0.00</span><small>GST ₹ <span class="gst-amt">0.00</span></small></div>
+    <div class="text-center"><button type="button" class="del-btn remove-item"><i class="mdi mdi-delete"></i></button></div>
+    <div class="item-custom"><input type="text" name="item_custom" placeholder="Custom fields  e.g.  Size: XL; Color: Red"></div>
+    <div style="grid-column:1/-1"><button type="button" class="link-btn toggle-custom"><i class="mdi mdi-plus-circle-outline"></i> Custom Field</button></div>
+  </div>
+</template>
+
+{{ clients_json|json_script:"clientData" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const num = v => parseFloat(v) || 0;
+  const money = v => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const clients = JSON.parse($('#clientData').textContent || '{}');
+  const select = $('#id_client');
+  const search = $('#clientSearch');
+  const list = $('#clientList');
+
+  /* ---------- Client search ---------- */
+  function renderList(q) {
+    q = (q || '').toLowerCase();
+    const matches = Object.entries(clients).filter(([id, c]) => c.name.toLowerCase().includes(q));
+    list.innerHTML = '';
+    if (!matches.length) list.innerHTML = '<div class="none">No clients found</div>';
+    matches.forEach(([id, c]) => {
+      const d = document.createElement('div');
+      d.textContent = c.name;
+      d.onclick = () => pickClient(id);
+      list.appendChild(d);
+    });
+    list.style.display = 'block';
+  }
+  function pickClient(id) {
+    const c = clients[id];
+    if (!c) return;
+    select.value = id;
+    search.value = c.name;
+    $('#billTo').textContent = c.address || 'N/A';
+    $('#shipTo').textContent = c.shipping_address || c.address || 'N/A';
+    list.style.display = 'none';
+  }
+  search.addEventListener('focus', () => renderList(''));
+  search.addEventListener('input', () => renderList(search.value));
+  document.addEventListener('click', e => { if (!e.target.closest('.client-box')) list.style.display = 'none'; });
+  if (select.value) pickClient(select.value);
+
+  /* ---------- Head note ---------- */
+  const hnBox = $('#headNoteBox');
+  const hnText = hnBox.querySelector('textarea');
+  if (hnText.value.trim()) hnBox.style.display = 'block';
+  $('#headNoteToggle').onclick = () => { hnBox.style.display = hnBox.style.display === 'none' ? 'block' : 'none'; };
+  $('#headNoteClear').onclick = () => { hnText.value = ''; hnBox.style.display = 'none'; };
+
+  /* ---------- Items ---------- */
+  const rowsBox = $('#itemRows');
+  $('#addItem').onclick = () => {
+    rowsBox.appendChild($('#itemTpl').content.cloneNode(true));
+    recalc();
+  };
+  rowsBox.addEventListener('click', e => {
+    if (e.target.closest('.remove-item')) {
+      if ($$('.item-row', rowsBox).length > 1) e.target.closest('.item-row').remove();
+      recalc();
+    }
+    if (e.target.closest('.toggle-custom')) {
+      e.target.closest('.item-row').querySelector('.item-custom').classList.toggle('open');
+    }
+  });
+  rowsBox.addEventListener('input', recalc);
+
+  /* ---------- Custom column (label + value shown under Date) ---------- */
+  $('#addMf').onclick = () => {
+    const d = document.createElement('div');
+    d.className = 'mf-row';
+    d.innerHTML = '<input type="text" name="mf_label" placeholder="Label e.g. Customer GST">' +
+      '<input type="text" name="mf_value" placeholder="Value">' +
+      '<button type="button" class="del-btn remove-mf"><i class="mdi mdi-close"></i></button>';
+    $('#mfBox').appendChild(d);
+  };
+  $('#mfBox').addEventListener('click', e => {
+    const b = e.target.closest('.remove-mf');
+    if (b) b.parentElement.remove();
+  });
+
+  /* ---------- Custom field rows ---------- */
+  $('#addCf').onclick = () => {
+    const d = document.createElement('div');
+    d.className = 'cf-row';
+    d.innerHTML = '<input type="text" name="cf_label" placeholder="Label">' +
+      '<input type="text" name="cf_value" placeholder="Value">' +
+      '<button type="button" class="del-btn remove-row"><i class="mdi mdi-close"></i></button>';
+    $('#cfBox').insertBefore(d, $('#cfEmpty'));
+    $('#cfEmpty').style.display = 'none';
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.remove-row');
+    if (!b) return;
+    b.parentElement.remove();
+    if (!$$('.cf-row').length) $('#cfEmpty').style.display = 'block';
+  });
+
+  /* ---------- Other charges (custom amount fields) ---------- */
+  $('#addCharge').onclick = () => {
+    const d = document.createElement('div');
+    d.className = 'chg-row';
+    d.innerHTML = '<input type="text" name="charge_label" placeholder="Label">' +
+      '<input type="number" step="any" name="charge_amount" class="chg-amt" placeholder="0">' +
+      '<button type="button" class="del-btn remove-charge"><i class="mdi mdi-close"></i></button>';
+    $('#chargeBox').appendChild(d);
+  };
+  $('#chargeBox').addEventListener('click', e => {
+    const b = e.target.closest('.remove-charge');
+    if (b) { b.parentElement.remove(); recalc(); }
+  });
+  $('#chargeBox').addEventListener('input', recalc);
+
+  $('#adjSign').onclick = () => { const a = $('#adjustment'); a.value = -num(a.value); recalc(); };
+  ['discount', 'shipping', 'adjustment', 'advance', 'paid'].forEach(id => $('#' + id).addEventListener('input', recalc));
+
+  /* ---------- Totals (GST per item, shown combined) ---------- */
+  function recalc() {
+    const discPct = num($('#discount').value);
+    let sub = 0, tax = 0;
+    $$('.item-row', rowsBox).forEach(r => {
+      const amt = num($('.qty', r).value) * num($('.rate', r).value);
+      // discount applies to each line before its own GST
+      const gst = amt * (1 - discPct / 100) * num($('.item-tax', r).value) / 100;
+      $('.amt', r).textContent = money(amt);
+      $('.gst-amt', r).textContent = money(gst);
+      sub += amt;
+      tax += gst;
+    });
+    const disc = sub * discPct / 100;
+    let charges = 0;
+    $$('.chg-amt').forEach(c => { charges += num(c.value); });
+    const grand = sub - disc + tax + num($('#shipping').value) + charges + num($('#adjustment').value);
+    $('#subTotal').textContent = money(sub);
+    $('#discAmt').textContent = money(disc);
+    $('#taxAmt').textContent = money(tax);
+    $('#grandTotal').textContent = money(grand);
+    // balance = grand total - advance - paid
+    $('#balance').textContent = money(grand - num($('#advance').value) - num($('#paid').value));
+  }
+  recalc();
+
+  /* ---------- Signature preview ---------- */
+  $('#signature').addEventListener('change', function () {
+    const f = this.files[0], img = $('#signPreview');
+    if (f) { img.src = URL.createObjectURL(f); img.style.display = 'block'; }
+  });
+
+  /* ---------- Save new client (AJAX) ---------- */
+  const clientModal = new bootstrap.Modal($('#clientModal'));
+  $('#clientForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = $('#clientSaveBtn'), err = $('#clientErrors');
+    btn.disabled = true; err.style.display = 'none';
+    try {
+      const res = await fetch("{% url 'invoices:client_quick_add' %}", {
+        method: 'POST', body: new FormData(this),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await res.json();
+      if (!data.ok) { err.innerHTML = data.errors.join('<br>'); err.style.display = 'block'; return; }
+      clients[data.id] = { name: data.name, address: data.address, shipping_address: data.shipping_address };
+      const opt = new Option(data.name, data.id, true, true);
+      select.add(opt);
+      pickClient(String(data.id));
+      this.reset();
+      clientModal.hide();
+    } catch (x) {
+      err.textContent = 'Could not save the client. Please try again.'; err.style.display = 'block';
+    } finally { btn.disabled = false; }
+  });
+
+  /* ---------- Save invoice (AJAX) ---------- */
+  const successModal = new bootstrap.Modal($('#successModal'));
+  // Closing the success popup leaves the saved form, so a second click on Save
+  // can't create a duplicate invoice.
+  $('#successModal').addEventListener('hidden.bs.modal', function () {
+    window.location.href = "{% url 'invoices:invoice_list' %}";
+  });
+  $('#invoiceForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = $('#saveBtn'), err = $('#formErrors');
+    err.style.display = 'none';
+    if (!select.value) {
+      err.textContent = 'Please select a client.'; err.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch(window.location.href, {
+        method: 'POST', body: new FormData(this),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        err.innerHTML = data.errors.join('<br>'); err.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+      }
+      $('#sNumber').textContent = data.number;
+      $('#sClient').textContent = data.client;
+      $('#sTotal').textContent = '₹ ' + data.grand_total;
+      $('#sDownload').href = data.download_url;
+      $('#sView').href = data.detail_url;
+      successModal.show();
+    } catch (x) {
+      err.textContent = 'Something went wrong while saving. Please try again.'; err.style.display = 'block';
+    } finally { btn.disabled = false; }
+  });
+});
+</script>
+{% endblock %}

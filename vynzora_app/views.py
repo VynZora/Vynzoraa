@@ -29,7 +29,20 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from .models import ServiceOffer, ServiceProcessStep, ServiceFAQ
 
+from functools import wraps
 
+def superadmin_required(view):
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('user_login')
+        if not request.user.is_superuser:
+            messages.error(request, "You do not have permission to access this page.")
+            if request.user.groups.filter(name='Invoice Admin').exists():
+                return redirect('invoices:invoice_create')
+            return redirect('index')
+        return view(request, *args, **kwargs)
+    return wrapper
 
 def index(request):
     technologies = Technologies.objects.all()
@@ -312,26 +325,28 @@ def blog_details(request, slug):
     
     return render(request, 'home/blog_details.html', {'blog': blog,'recent_posts':recent_posts, 'services':services,'footer_services':footer_services,'career_job_count': active_jobs})
 
-
 @csrf_protect
-@never_cache  # Prevent browser caching
+@never_cache
 def user_login(request):
-    if request.user.is_authenticated:
-        return redirect('dashboard')  # Prevent logged-in users from accessing login page
-    
+    if request.user.is_authenticated and request.user.is_superuser:
+        return redirect('dashboard')
+
     if request.method == "POST":
         username = request.POST.get('username')
         password = request.POST.get('password')
         user = authenticate(request, username=username, password=password)
-        
-        if user is not None:
+
+        if user is not None and user.is_superuser:
             login(request, user)
             messages.success(request, f"Welcome back, {user.username}!")
             return redirect('dashboard')
-        else:   
+        elif user is not None:
+            messages.error(request, "This login is for super admin only.")
+            return redirect('user_login')
+        else:
             messages.error(request, "Invalid username or password.")
             return redirect('user_login')
-    
+
     return render(request, 'home/login.html')
 
 def logout_user(request):
@@ -351,7 +366,7 @@ from .models import (
 )
 from django.db.models import Q
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def dashboard(request):
     # Counts
@@ -446,12 +461,12 @@ def dashboard(request):
 
 
 # Contact 
-@login_required(login_url='user_login')
+@superadmin_required
 def contact_view(request):
     contacts = ContactModel.objects.all().order_by('-id')
     return render(request,'admin_home/contact_view.html',{'contacts':contacts})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_contact(request,id):
     contact = ContactModel.objects.get(id=id)
     contact.delete()
@@ -460,7 +475,7 @@ def delete_contact(request,id):
 
 
 # Client Reviews
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_client_review(request):
     if request.method == 'POST':
@@ -477,13 +492,13 @@ def add_client_review(request):
     return render(request, 'admin_home/add_client_review.html', {'form': form})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def view_client_reviews(request):
     client_reviews = ClientReview.objects.all().order_by('-id')
     return render(request, 'admin_home/view_client_reviews.html', {'client_reviews': client_reviews})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_client_review(request, id):
     client_reviews = get_object_or_404(ClientReview, id=id)
     if request.method == 'POST':
@@ -500,7 +515,7 @@ def update_client_review(request, id):
 
     
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_client_review(request,id):
     client_reviews = ClientReview.objects.get(id=id)
     client_reviews.delete()
@@ -510,7 +525,7 @@ def delete_client_review(request,id):
 
 
 #  Client Logo
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_clients_logo(request):
     if request.method == 'POST':
@@ -524,13 +539,13 @@ def add_clients_logo(request):
 
     return render(request, 'admin_home/add_clients_logo.html', {'form': form})
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_clients_logo(request):
     logo = Client_Logo.objects.all().order_by('-id')
     return render(request,'admin_home/view_clients_logo.html',{'logo':logo})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_clients_logo(request,id):
     logos = get_object_or_404(Client_Logo, id=id)
     if request.method == 'POST':
@@ -542,7 +557,7 @@ def update_clients_logo(request,id):
         form = Client_Logo_Form(instance=logos)
     return render(request, 'admin_home/update_clients_logo.html', {'form': form, 'logos': logos})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_clients_logo(request,id):
     logos = Client_Logo.objects.get(id=id)
     logos.delete()
@@ -551,7 +566,7 @@ def delete_clients_logo(request,id):
 
 
 #  Technologies
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_technologies(request):
     if request.method == 'POST':
@@ -565,13 +580,13 @@ def add_technologies(request):
 
     return render(request, 'admin_home/add_technologies.html', {'form': form})
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_technologies(request):
     logo = Technologies.objects.all().order_by('-id')
     return render(request,'admin_home/view_technologies.html',{'logo':logo})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_technologies(request,id):
     logos = get_object_or_404(Technologies, id=id)
     if request.method == 'POST':
@@ -584,7 +599,7 @@ def update_technologies(request,id):
         form = TechnologiesForm(instance=logos)
     return render(request, 'admin_home/update_technologies.html', {'form': form, 'logos': logos})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_technologies(request,id):
     logos = Technologies.objects.get(id=id)
     logos.delete()
@@ -593,7 +608,7 @@ def delete_technologies(request,id):
 
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_blog_details(request):
     if request.method == 'POST':
@@ -608,14 +623,14 @@ def add_blog_details(request):
     return render(request, 'admin_home/add_blog_details.html', {'form': form})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_blog_details(request):
     blogs = Blog.objects.all().order_by('-id')
     return render(request, 'admin_home/view_blog_details.html', {'blogs': blogs})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_blog_details(request, id):
     blog = get_object_or_404(Blog, id=id)
     if request.method == 'POST':
@@ -628,7 +643,7 @@ def update_blog_details(request, id):
         form = BlogForm(instance=blog)
     return render(request, 'admin_home/update_blog_details.html', {'form': form, 'blog': blog})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_blog_details(request,id):
     blogs = Blog.objects.get(id=id)
     blogs.delete()
@@ -666,7 +681,7 @@ def ckeditor_upload(request):
     return JsonResponse({'uploaded': False, 'error': 'No file was uploaded.'})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def add_team(request):
     if request.method == 'POST':
         form = TeamForm(request.POST, request.FILES)
@@ -682,13 +697,13 @@ def add_team(request):
     return render(request, 'admin_home/add_team.html', {'form': form})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_team(request):
     client_reviews = Team.objects.all().order_by('-id')
     return render(request, 'admin_home/view_team.html', {'client_reviews': client_reviews})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_team(request, id):
     client_reviews = get_object_or_404(Team, id=id)
     if request.method == 'POST':
@@ -704,7 +719,7 @@ def update_team(request, id):
     return render(request, 'admin_home/update_team.html', {'form': form, 'client_reviews': client_reviews})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_team(request,id):
     client_reviews = Team.objects.get(id=id)
     client_reviews.delete()
@@ -720,7 +735,7 @@ def page_404(request, exception):
 def page_500(request):
     return render(request, '500.html', status=500)
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_project(request):
     if request.method == 'POST':
@@ -737,13 +752,13 @@ def add_project(request):
 
     return render(request, 'admin_home/add_project.html', {'form': form})
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_projects(request):
     projects = ProjectModel.objects.all().order_by('-id')
     return render(request, 'admin_home/view_projects.html', {'projects': projects})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_projects(request, id):
     projects = get_object_or_404(ProjectModel, id=id)
     if request.method == 'POST':
@@ -759,7 +774,7 @@ def update_projects(request, id):
         form = ProjectModelForm(instance=projects)
     return render(request, 'admin_home/update_projects.html', {'form': form, 'projects': projects})
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_projects(request,id):
     projects = ProjectModel.objects.get(id=id)
     projects.delete()
@@ -768,7 +783,7 @@ def delete_projects(request,id):
 
 
 # Certificate
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_certificates(request):
     if request.method == 'POST':
@@ -782,14 +797,14 @@ def add_certificates(request):
 
     return render(request, 'admin_home/add_certificates.html', {'form': form})
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_certificates(request):
     certificates = Certificates.objects.all().order_by('-id')
     return render(request, 'admin_home/view_certificates.html', {'certificates': certificates})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_certificates(request,id):
     certificates = get_object_or_404(Certificates, id=id)
     if request.method == 'POST':
@@ -803,7 +818,7 @@ def update_certificates(request,id):
     return render(request, 'admin_home/update_certificates.html', {'form': form, 'certificates': certificates})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_certificates(request,id):
     certificates = Certificates.objects.get(id=id)
     certificates.delete()
@@ -913,7 +928,7 @@ def extract_youtube_id(url):
 
 
 # addd Catgeoory
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def add_category(request):
     if request.method == 'POST':
@@ -927,7 +942,7 @@ def add_category(request):
 
     return render(request, 'admin_home/add_category.html', {'form': form})
 
-@login_required(login_url='user_login')
+@superadmin_required
 @never_cache
 def view_category(request):
     categories = Category.objects.all().order_by('-id')
@@ -938,7 +953,7 @@ def view_category(request):
 
 from django.utils.text import slugify
 
-@login_required(login_url='user_login')
+@superadmin_required
 def update_category(request, id):
     category = get_object_or_404(Category, id=id)  # Fetch category by ID
     old_slug = category.slug  # Store old slug
@@ -959,7 +974,7 @@ def update_category(request, id):
     return render(request, 'admin_home/update_category.html', {'form': form, 'category': category})
 
 
-@login_required(login_url='user_login')
+@superadmin_required
 def delete_category(request, category_id):
     category = get_object_or_404(Category, id=category_id)  # ✅ Fetch category properly
     category.delete()

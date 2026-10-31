@@ -1,0 +1,38 @@
+from django import forms
+from .models import Client, Invoice
+
+
+class ClientForm(forms.ModelForm):
+    class Meta:
+        model = Client
+        fields = ('organization_name', 'client_name', 'email', 'contact_number',
+                  'address', 'shipping_address', 'tax_id', 'business_details', 'credit_limit')
+        widgets = {
+            'organization_name': forms.TextInput(attrs={'placeholder': 'Organization Name'}),
+            'client_name': forms.TextInput(attrs={'placeholder': 'Client Name'}),
+            'email': forms.EmailInput(attrs={'placeholder': 'Email'}),
+            'contact_number': forms.TextInput(attrs={'placeholder': 'Contact Number'}),
+            'address': forms.Textarea(attrs={'rows': 3}),
+            'shipping_address': forms.Textarea(attrs={'rows': 3}),
+            'tax_id': forms.TextInput(attrs={'placeholder': 'TAX ID'}),
+            'business_details': forms.Textarea(attrs={'rows': 2}),
+        }
+
+
+class InvoiceForm(forms.ModelForm):
+    class Meta:
+        model = Invoice
+        # items, taxes and custom_fields are read from the page rows in views.py
+        fields = ('client', 'date', 'due_date', 'reference', 'head_note',
+                  'discount_percent', 'shipping', 'adjustment', 'advance', 'paid',
+                  'terms', 'signature')
+        widgets = {
+            'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'due_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'head_note': forms.Textarea(attrs={'rows': 2}),
+            'terms': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['client'].queryset = Client.objects.filter(owner=owner)
