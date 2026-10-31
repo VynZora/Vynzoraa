@@ -25,7 +25,7 @@ class InvoiceForm(forms.ModelForm):
         # items, taxes and custom_fields are read from the page rows in views.py
         fields = ('client', 'date', 'due_date', 'reference', 'head_note',
                   'discount_percent', 'shipping', 'adjustment', 'advance', 'paid',
-                  'terms', 'signature')
+                  'terms', 'signature', 'seal')
         widgets = {
             'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'due_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),

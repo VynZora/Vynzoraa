@@ -62,7 +62,6 @@
   .inv-due { padding-top:6px; }
   .inv-due .l { font-size:13px; color:var(--muted); }
   .inv-due .v { font-size:20px; font-weight:800; color:var(--brand-dark); margin-top:2px; }
-  /* NEW: small breakdown under Total Due */
   .inv-due .bk { margin-top:12px; max-width:260px; }
   .inv-due .bk .br { display:flex; justify-content:space-between; gap:12px; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); color:var(--brand-dark); }
   .inv-due .bk .br .k { font-weight:600; }
@@ -75,20 +74,27 @@
   .inv-totals .grand { display:flex; align-items:stretch; background:var(--brand-dark); color:#fff; margin-top:10px; border-radius:3px; overflow:hidden; }
   .inv-totals .grand .gl { flex:1; padding:13px 16px; font-size:14px; font-weight:800; letter-spacing:.6px; }
   .inv-totals .grand .gv { background:var(--brand-light); color:var(--brand-dark); padding:13px 18px 13px 30px; font-size:14px; font-weight:800; clip-path:polygon(16px 0, 100% 0, 100% 100%, 0 100%); }
-  /* NEW: advance row styling + balance highlight */
   .inv-totals .sl.adv .val { color:#2e7d32; }
   .inv-totals .sl.bal { margin-top:6px; border-top:1px solid var(--line); padding-top:9px; }
   .inv-totals .sl.bal .lab, .inv-totals .sl.bal .val { color:var(--red); font-size:13px; }
   .inv-totals .sl.bal.zero .lab, .inv-totals .sl.bal.zero .val { color:#2e7d32; }
+  .inv-due .v.settled { color:#2e7d32; letter-spacing:.8px; }
+  .inv-due .bk .br.extra .v2, .inv-totals .sl.extra .lab, .inv-totals .sl.extra .val { color:#e08a00; }
 
   /* ===== terms + payment | signature ===== */
-  .inv-bottom { display:grid; grid-template-columns:1.35fr 1fr; gap:44px; margin-top:34px; align-items:end; }
+  .inv-bottom { display:grid; grid-template-columns:1fr .9fr 1.3fr; gap:24px; margin-top:34px; align-items:end; }
+  .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr; gap:44px; }
   .inv-bottom .hd { font-size:14px; font-weight:800; color:var(--brand-dark); margin-bottom:6px; }
   .inv-bottom .hd.big { font-size:15px; letter-spacing:1.2px; text-transform:uppercase; color:var(--brand); margin-top:20px; }
   .inv-bottom .txt { font-size:13px; color:#4a5560; line-height:1.7; white-space:pre-line; }
+  .inv-bottom .terms-ol { margin:0; padding-left:20px; white-space:normal; list-style:disc; }
+  .inv-bottom .terms-ol li { margin-bottom:4px; padding-left:2px; }
+  /* seal: centre column, sits above the signature line level */
+  .seal-col { position:relative; height:210px; }
+  .seal-col img { position:absolute; left:50%; bottom:var(--seal-bottom,-64px); transform:translateX(-50%); height:var(--seal-h,300px); width:auto; max-width:none; object-fit:contain; mix-blend-mode:multiply; pointer-events:none; }
   .inv-sign { text-align:center; }
-  .inv-sign .line { height:60px; display:flex; align-items:flex-end; justify-content:center; }
-  .inv-sign .line img { max-height:56px; max-width:200px; }
+  .inv-sign .line { height:160px; display:flex; align-items:flex-end; justify-content:center; }
+  .inv-sign .line img { height:150px; width:auto; max-width:100%; object-fit:contain; mix-blend-mode:multiply; }
   .inv-sign .nm { border-top:1px solid #8a99b3; padding-top:8px; font-size:12px; font-weight:800; color:var(--brand-dark); }
   .inv-sign .nm span { display:block; font-size:10.5px; font-weight:400; color:var(--muted); }
 
@@ -98,7 +104,9 @@
     .inv-sheet .pad { padding-left:16px; padding-right:16px; }
     .inv-top { flex-direction:column; align-items:flex-start; padding:18px 16px; }
     .inv-contacts { flex-wrap:wrap; gap:16px; }
-    .inv-mid, .inv-sum, .inv-bottom { grid-template-columns:1fr; gap:16px; }
+    .inv-mid, .inv-sum, .inv-bottom, .inv-bottom.no-seal { grid-template-columns:1fr; gap:16px; }
+    .seal-col { height:240px; }
+    .seal-col img { bottom:0; }
     .inv-titlebox, .inv-sheet h1.inv-title { text-align:left; }
     .inv-meta { margin-left:0; max-width:none; }
     .inv-sheet h1.inv-title { font-size:36px !important; }
@@ -133,9 +141,11 @@
     table.inv-items thead th { padding:12px; }
     table.inv-items tbody tr td { padding:12px; }
     .inv-sum { margin-top:18px; grid-template-columns:1fr 1.15fr !important; }
-    .inv-bottom { margin-top:24px; grid-template-columns:1.35fr 1fr !important; gap:36px; }
+    .inv-bottom { margin-top:24px; grid-template-columns:1fr .9fr 1.3fr !important; gap:20px; }
+    .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr !important; gap:36px; }
     .inv-bottom .hd.big { margin-top:14px; }
-    .inv-sign .line { height:46px; }
+    .inv-sign .line { height:150px; }
+    .seal-col { height:200px; }
     tr, .inv-sum, .inv-bottom { page-break-inside:avoid; }
   }
 </style>
@@ -248,11 +258,11 @@ GSTIN: 32AAKCV9168K1ZO</div>
               {% if r.description %}<div class="pd">{{ r.description }}</div>{% endif %}
               {% for x in r.custom %}<div class="pd">{{ x.label }}: {{ x.value }}</div>{% endfor %}
             </td>
-            <td>{{ r.qty|floatformat:"-2" }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
-            <td>₹{{ r.rate|floatformat:2 }}</td>
+            <td>{{ r.qty|floatformat:"-2g" }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
+            <td>₹{{ r.rate|floatformat:"2g" }}</td>
             <td>{{ r.tax|floatformat:"-2" }}%</td>
-            <td>₹{{ r.gst|floatformat:2 }}</td>
-            <td>₹{{ r.amount|floatformat:2 }}</td>
+            <td>₹{{ r.gst|floatformat:"2g" }}</td>
+            <td>₹{{ r.amount|floatformat:"2g" }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -262,52 +272,80 @@ GSTIN: 32AAKCV9168K1ZO</div>
     <!-- Total due (left) + totals (right) -->
     <div class="inv-sum pad">
       <div class="inv-due">
+        {% if is_settled %}
+        <div class="l">Payment Status</div>
+        <div class="v settled">FULLY SETTLED</div>
+        {% else %}
         <div class="l">Total Due</div>
-        <div class="v">INR: ₹{{ balance|floatformat:2 }}</div>
+        <div class="v">INR: ₹{{ due|floatformat:"2g" }}</div>
+        {% endif %}
 
-        <!-- NEW: payment breakdown -->
+        <!-- payment breakdown (only when something is received) -->
+        {% if advance or paid %}
         <div class="bk">
-          <div class="br"><span class="k">Grand Total</span><span class="v2">₹{{ grand_total|floatformat:2 }}</span></div>
-          <div class="br adv"><span class="k">Advance Received</span><span class="v2">- ₹{{ advance|floatformat:2 }}</span></div>
+          <div class="br"><span class="k">Grand Total</span><span class="v2">₹{{ grand_total|floatformat:"2g" }}</span></div>
+          {% if advance %}
+          <div class="br adv"><span class="k">Amount Received</span><span class="v2">₹{{ advance|floatformat:"2g" }}</span></div>
+          {% endif %}
           {% if paid %}
-          <div class="br adv"><span class="k">Paid</span><span class="v2">- ₹{{ paid|floatformat:2 }}</span></div>
+          <div class="br adv"><span class="k">Paid</span><span class="v2">₹{{ paid|floatformat:"2g" }}</span></div>
+          {% endif %}
+          {% if overpaid %}
+          <div class="br extra"><span class="k">Excess Received</span><span class="v2">₹{{ overpaid|floatformat:"2g" }}</span></div>
           {% endif %}
         </div>
+        {% endif %}
       </div>
 
       <div class="inv-totals">
-        <div class="sl"><span class="lab">Sub Total</span><span class="val">₹{{ invoice.subtotal|floatformat:2 }}</span></div>
+        <div class="sl"><span class="lab">Sub Total</span><span class="val">₹{{ invoice.subtotal|floatformat:"2g" }}</span></div>
+        {% if invoice.discount_amount %}
         <div class="sl red">
           <span class="lab">Discount{% if invoice.discount_percent %} ({{ invoice.discount_percent|floatformat:"-2" }}%){% endif %}</span>
-          <span class="val">{% if invoice.discount_amount %}- ₹{{ invoice.discount_amount|floatformat:2 }}{% else %}₹0.00{% endif %}</span>
+          <span class="val">- ₹{{ invoice.discount_amount|floatformat:"2g" }}</span>
         </div>
-        <div class="sl"><span class="lab">GST (combined)</span><span class="val">₹{{ gst_total|floatformat:2 }}</span></div>
+        {% endif %}
+        {% if gst_total %}
+        <div class="sl"><span class="lab">GST (combined)</span><span class="val">₹{{ gst_total|floatformat:"2g" }}</span></div>
+        {% endif %}
         {% for c in charges %}
-        <div class="sl"><span class="lab">{{ c.label }}</span><span class="val">₹{{ c.amount|floatformat:2 }}</span></div>
+        <div class="sl"><span class="lab">{{ c.label }}</span><span class="val">₹{{ c.amount|floatformat:"2g" }}</span></div>
         {% endfor %}
         {% if shipping %}
-        <div class="sl"><span class="lab">Shipping</span><span class="val">₹{{ shipping|floatformat:2 }}</span></div>
+        <div class="sl"><span class="lab">Shipping</span><span class="val">₹{{ shipping|floatformat:"2g" }}</span></div>
         {% endif %}
         {% if adjustment %}
-        <div class="sl"><span class="lab">Adjustment</span><span class="val">{% if adjustment < 0 %}- ₹{{ adjustment|cut:"-"|floatformat:2 }}{% else %}₹{{ adjustment|floatformat:2 }}{% endif %}</span></div>
+        <div class="sl"><span class="lab">Adjustment</span><span class="val">{% if adjustment < 0 %}- ₹{{ adjustment|cut:"-"|floatformat:"2g" }}{% else %}₹{{ adjustment|floatformat:"2g" }}{% endif %}</span></div>
         {% endif %}
 
-        <div class="grand"><span class="gl">GRAND TOTAL</span><span class="gv">₹{{ grand_total|floatformat:2 }}</span></div>
+        <div class="grand"><span class="gl">GRAND TOTAL</span><span class="gv">₹{{ grand_total|floatformat:"2g" }}</span></div>
 
-        <!-- Advance is now always shown -->
-        <div class="sl adv"><span class="lab">Advance</span><span class="val">- ₹{{ advance|floatformat:2 }}</span></div>
+        {% if advance %}
+        <div class="sl adv"><span class="lab">Amount Recieved</span><span class="val">₹{{ advance|floatformat:"2g" }}</span></div>
+        {% endif %}
         {% if paid %}
-        <div class="sl adv"><span class="lab">Paid</span><span class="val">- ₹{{ paid|floatformat:2 }}</span></div>
+        <div class="sl adv"><span class="lab">Paid</span><span class="val">₹{{ paid|floatformat:"2g" }}</span></div>
         {% endif %}
-        <div class="sl bal{% if not balance %} zero{% endif %}"><span class="lab">Balance Due</span><span class="val">₹{{ balance|floatformat:2 }}</span></div>
+
+        {% if is_settled %}
+        <div class="sl bal zero"><span class="lab">Fully Settled</span><span class="val">₹0.00</span></div>
+          {% if overpaid %}
+          <div class="sl extra"><span class="lab">Excess Received</span><span class="val">₹{{ overpaid|floatformat:"2g" }}</span></div>
+          {% endif %}
+        {% elif advance or paid %}
+        <div class="sl bal"><span class="lab">Balance Due</span><span class="val">₹{{ due|floatformat:"2g" }}</span></div>
+        {% endif %}
       </div>
     </div>
 
     <!-- Terms + payment method | signature -->
-    <div class="inv-bottom pad">
+    <div class="inv-bottom pad{% if not invoice.seal and not company.seal %} no-seal{% endif %}">
       <div>
         <div class="hd">Terms &amp; Conditions:</div>
-        <div class="txt">{% if company.terms %}{{ company.terms }}{% else %}Payment is due by the due date mentioned on this invoice. Goods once sold will not be taken back.{% endif %}</div>
+        {# static terms: edit the lines below to change them (not taken from the backend) #}
+        <ul class="txt terms-ol">
+        <li>Payments once made are non-refundable.</li>
+        </ul>
 
         {% if company.payment %}
           <div class="hd big">Payment Method</div>
@@ -320,15 +358,21 @@ GSTIN: 32AAKCV9168K1ZO</div>
         {% endif %}
       </div>
 
+      {# seal (optional): centre, between terms and director #}
+      {% if invoice.seal or company.seal %}
+      <div class="seal-col">
+        {% if invoice.seal %}<img src="{{ invoice.seal.url }}" alt="Seal">{% else %}<img src="{{ company.seal }}" alt="Seal">{% endif %}
+      </div>
+      {% endif %}
+
       <div class="inv-sign">
+        {# signature (optional) #}
+        {% if invoice.signature or company.signature %}
         <div class="line">
-          {% if invoice.signature %}
-            <img src="{{ invoice.signature.url }}" alt="Signature">
-          {% elif company.signature %}
-            <img src="{{ company.signature }}" alt="Signature">
-          {% endif %}
+          {% if invoice.signature %}<img src="{{ invoice.signature.url }}" alt="Signature">{% else %}<img src="{{ company.signature }}" alt="Signature">{% endif %}
         </div>
-        <div class="nm">{% if company.signatory %}{{ company.signatory }}<span>Director</span>{% else %}Authorized Name{% endif %}</div>
+        {% endif %}
+        <div class="nm">Ashif<span>Director</span></div>
       </div>
     </div>
 

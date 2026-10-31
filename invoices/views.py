@@ -357,7 +357,7 @@ def invoice_list(request):
         'filter_clients': Client.objects.filter(owner=request.user),
         'filter_products': filter_products,
     })
-
+from .models import Client, Invoice, InvoiceSettings
 
 @invoice_admin_required
 def invoice_form(request, slug=None):
@@ -365,12 +365,13 @@ def invoice_form(request, slug=None):
         instance = get_object_or_404(Invoice, slug=slug, owner=request.user)
     else:
         instance = Invoice(owner=request.user, date=date.today())
-        # New invoice opened from a client: ?client=<id> preselects that client
         cid = request.GET.get('client', '')
         if cid.isdigit():
             pre = Client.objects.filter(pk=int(cid), owner=request.user).first()
             if pre:
                 instance.client = pre
+
+    defaults, _ = InvoiceSettings.objects.get_or_create(owner=request.user)
 
     form = InvoiceForm(request.POST or None, request.FILES or None,
                        instance=instance, owner=request.user)
@@ -392,6 +393,7 @@ def invoice_form(request, slug=None):
         if not items:
             form.add_error(None, 'Add at least one item.')
         else:
+            is_new = instance.pk is None
             inv = form.save(commit=False)
             inv.owner = request.user
             inv.items = items
@@ -399,7 +401,41 @@ def invoice_form(request, slug=None):
             inv.custom_fields = custom_fields
             inv.meta_fields = meta_fields
             inv.charges = charges
+
+            # NEW: did the user press the X button? (a fresh upload always wins)
+            remove_sig = (request.POST.get('remove_signature') == '1'
+                          and not request.FILES.get('signature'))
+            remove_seal = (request.POST.get('remove_seal') == '1'
+                           and not request.FILES.get('seal'))
+
+            # NEW: clear it from this invoice.
+            # We do NOT delete the file from storage, because the same file
+            # may be shared with the default and with other invoices.
+            if remove_sig:
+                inv.signature = ''
+            if remove_seal:
+                inv.seal = ''
+
+            # new invoice with no upload: copy the saved defaults
+            # NEW: but skip the copy if the user removed it
+            if is_new:
+                if not request.FILES.get('signature') and not remove_sig and defaults.signature:
+                    inv.signature = defaults.signature.name
+                if not request.FILES.get('seal') and not remove_seal and defaults.seal:
+                    inv.seal = defaults.seal.name
             inv.save()
+
+            # a new upload becomes the default for future invoices
+            if request.FILES.get('signature'):
+                defaults.signature = inv.signature.name
+            elif remove_sig:                      # NEW: removing also clears the default
+                defaults.signature = ''
+            if request.FILES.get('seal'):
+                defaults.seal = inv.seal.name
+            elif remove_seal:                     # NEW
+                defaults.seal = ''
+            defaults.save()
+
             if is_ajax(request):
                 detail_url = reverse('invoices:invoice_detail', args=[inv.slug])
                 return JsonResponse({
@@ -432,9 +468,9 @@ def invoice_form(request, slug=None):
         'clients_json': clients_json,
         'editing': bool(slug),
         'has_clients': clients.exists(),
+        'default_signature': defaults.signature,
+        'default_seal': defaults.seal,
     })
-
-
 @invoice_admin_required
 def invoice_detail(request, slug):
     invoice = get_object_or_404(Invoice.objects.select_related('client'), slug=slug, owner=request.user)
@@ -446,6 +482,14 @@ def invoice_detail(request, slug):
     shipping, adjustment = invoice.shipping, invoice.adjustment
     summary_rows = (2 + (1 if show_gst else 0) + len(charges)
                     + (1 if shipping else 0) + (1 if adjustment else 0))
+
+    advance = invoice.advance or Decimal('0')
+    paid = invoice.paid or Decimal('0')
+    grand_total = invoice.grand_total
+    received = advance + paid
+    due = max(grand_total - received, Decimal('0'))
+    overpaid = max(received - grand_total, Decimal('0'))
+    is_settled = received > 0 and received >= grand_total
 
     return render(request, 'invoices/invoice_detail.html', {
         'invoice': invoice,
@@ -459,10 +503,13 @@ def invoice_detail(request, slug):
         'lab_span': 2 if has_gst else 1,
         'shipping': shipping,
         'adjustment': adjustment,
-        'advance': invoice.advance or Decimal('0'),
-        'paid': invoice.paid or Decimal('0'),
-        'grand_total': invoice.grand_total,
+        'advance': advance,
+        'paid': paid,
+        'grand_total': grand_total,
         'balance': invoice.balance,
+        'due': due,
+        'overpaid': overpaid,
+        'is_settled': is_settled,
         'summary_rows': summary_rows,
         'auto_print': request.GET.get('download') == '1',
     })

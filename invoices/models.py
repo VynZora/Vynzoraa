@@ -98,7 +98,7 @@ class Invoice(models.Model):
 
     # Company signature image shown at the bottom of the invoice
     signature = models.ImageField(upload_to='invoice_signatures/', blank=True, null=True)
-
+    seal = models.ImageField(upload_to='invoice_seals/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -181,3 +181,12 @@ class Invoice(models.Model):
     @property
     def balance(self):
         return self.grand_total - self.advance - self.paid                   # Balance (after advance and paid)
+
+
+
+class InvoiceSettings(models.Model):
+   
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                 related_name='invoice_settings')
+    signature = models.ImageField(upload_to='invoice_signatures/', blank=True, null=True)
+    seal = models.ImageField(upload_to='invoice_seals/', blank=True, null=True)

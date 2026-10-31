@@ -78,7 +78,15 @@
   .cf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-bottom:6px; }
   .mf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-top:6px; align-items:center; }
   .chg-row { display:grid; grid-template-columns:1fr 110px 30px; gap:6px; margin-bottom:6px; align-items:center; }
-  .sign-preview { max-height:70px; margin-top:8px; display:none; }
+
+  /* signature / seal preview with remove (X) button */
+  .prev-wrap { position:relative; display:inline-block; margin-top:8px; padding:6px; border:1px dashed var(--brand-line);
+               border-radius:10px; background:#fff; }
+  .prev-wrap img { max-height:70px; display:block; }
+  .rm-img { position:absolute; top:-10px; right:-10px; width:24px; height:24px; border-radius:50%; border:0;
+            background:#ef4444; color:#fff; font-size:16px; line-height:24px; padding:0; cursor:pointer;
+            box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .rm-img:hover { background:#dc2626; }
 
   .success-ico { font-size:64px; color:#22c55e; line-height:1; }
 
@@ -208,7 +216,7 @@
       <div class="col-lg-6">
         <div class="panel-title">Terms and Conditions</div>
         <div class="panel-body">
-          <textarea name="terms" rows="4" placeholder="No terms added. Type your terms and conditions here.">{{ form.terms.value|default_if_none:'' }}</textarea>
+          <textarea name="terms" rows="4" placeholder="No terms added. Type each point on a new line.">{{ form.terms.value|default_if_none:'' }}</textarea>
         </div>
 
         <div class="panel-title mt-3" style="border-radius:10px 10px 0 0">
@@ -226,14 +234,32 @@
           <div class="text-center text-muted" id="cfEmpty" style="font-size:13px; {% if custom_fields %}display:none{% endif %}">No Records Found</div>
         </div>
 
+        <!-- ===== Signature (with remove X) ===== -->
         <div class="panel-title mt-3">Signature</div>
         <div class="panel-body">
           <input type="file" name="signature" id="signature" accept="image/*">
-          {% if form.instance.signature %}
-            <img src="{{ form.instance.signature.url }}" class="sign-preview" style="display:block" id="signPreview" alt="Signature">
-          {% else %}
-            <img class="sign-preview" id="signPreview" alt="Signature">
-          {% endif %}
+          <!-- 1 = user pressed X, backend should delete the signature -->
+          <input type="hidden" name="remove_signature" id="removeSignature" value="0">
+          <div class="prev-wrap" id="signWrap" {% if not form.instance.signature and not default_signature %}style="display:none"{% endif %}>
+            <img id="signPreview" alt="Signature"
+                 src="{% if form.instance.signature %}{{ form.instance.signature.url }}{% elif default_signature %}{{ default_signature.url }}{% endif %}">
+            <button type="button" class="rm-img" id="signRemove" title="Remove signature">&times;</button>
+          </div>
+          <small style="display:block;color:#9ca3af;font-size:11px;margin-top:6px">Saved as default: used on every new invoice until you upload a new one or remove it.</small>
+        </div>
+
+        <!-- ===== Seal (with remove X) ===== -->
+        <div class="panel-title mt-3">Seal</div>
+        <div class="panel-body">
+          <input type="file" name="seal" id="seal" accept="image/*">
+          <!-- 1 = user pressed X, backend should delete the seal -->
+          <input type="hidden" name="remove_seal" id="removeSeal" value="0">
+          <div class="prev-wrap" id="sealWrap" {% if not form.instance.seal and not default_seal %}style="display:none"{% endif %}>
+            <img id="sealPreview" alt="Seal"
+                 src="{% if form.instance.seal %}{{ form.instance.seal.url }}{% elif default_seal %}{{ default_seal.url }}{% endif %}">
+            <button type="button" class="rm-img" id="sealRemove" title="Remove seal">&times;</button>
+          </div>
+          <small style="display:block;color:#9ca3af;font-size:11px;margin-top:6px">Saved as default: used on every new invoice until you upload a new one or remove it.</small>
         </div>
       </div>
 
@@ -520,11 +546,31 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   recalc();
 
-  /* ---------- Signature preview ---------- */
-  $('#signature').addEventListener('change', function () {
-    const f = this.files[0], img = $('#signPreview');
-    if (f) { img.src = URL.createObjectURL(f); img.style.display = 'block'; }
-  });
+  /* ---------- Signature + Seal: preview, upload and remove (X) ---------- */
+  function setupImageField(fileId, wrapId, imgId, removeBtnId, flagId) {
+    const file = $('#' + fileId), wrap = $('#' + wrapId), img = $('#' + imgId);
+    const rmBtn = $('#' + removeBtnId), flag = $('#' + flagId);
+
+    // choose a new file -> show preview, cancel any pending removal
+    file.addEventListener('change', function () {
+      const f = this.files[0];
+      if (f) {
+        img.src = URL.createObjectURL(f);
+        wrap.style.display = 'inline-block';
+        flag.value = '0';
+      }
+    });
+
+    // press X -> hide preview, clear chosen file, tell backend to delete it on save
+    rmBtn.addEventListener('click', function () {
+      file.value = '';
+      img.removeAttribute('src');
+      wrap.style.display = 'none';
+      flag.value = '1';
+    });
+  }
+  setupImageField('signature', 'signWrap', 'signPreview', 'signRemove', 'removeSignature');
+  setupImageField('seal', 'sealWrap', 'sealPreview', 'sealRemove', 'removeSeal');
 
   /* ---------- Save new client (AJAX) ---------- */
   const clientModal = new bootstrap.Modal($('#clientModal'));
