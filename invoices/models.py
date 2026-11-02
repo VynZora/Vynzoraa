@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -23,10 +24,18 @@ def make_slug(base, model):
             return slug
 
 
-def make_invoice_number():
-    """Random 6 digit number, e.g. INV482913. Retries until it is unique."""
+def financial_year(d):
+    """Indian FY runs April to March. 2026-11-02 -> '26-27', 2027-02-10 -> '26-27'."""
+    start = d.year if d.month >= 4 else d.year - 1
+    return f'{start % 100:02d}-{(start + 1) % 100:02d}'
+
+
+def make_invoice_number(inv_date):
+    """INV + 5 random digits / month / financial year, e.g. INV48291/10/26-27.
+    Retries until it is unique."""
+    suffix = f'/{inv_date.month:02d}/{financial_year(inv_date)}'
     while True:
-        number = f'INV{secrets.randbelow(900000) + 100000}'
+        number = f'INV{secrets.randbelow(90000) + 10000}{suffix}'
         if not Invoice.objects.filter(number=number).exists():
             return number
 
@@ -64,7 +73,8 @@ class Invoice(models.Model):
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name='invoices')
     slug = models.SlugField(max_length=80, unique=True, null=True, blank=True, editable=False)
 
-    number = models.CharField(max_length=30, unique=True, blank=True, editable=False)   # Invoice Number (auto, random, unique)
+    # Invoice Number (auto, unique): INV + 5 digits / month / financial year, e.g. INV48291/10/26-27
+    number = models.CharField(max_length=30, unique=True, blank=True, editable=False)
     date = models.DateField()                                   # Invoice Date
     due_date = models.DateField(null=True, blank=True)          # Due Date
     reference = models.CharField(max_length=100, blank=True)    # Reference
@@ -108,7 +118,8 @@ class Invoice(models.Model):
         if not self.slug:
             self.slug = make_slug('invoice', Invoice)
         if not self.number:
-            self.number = make_invoice_number()      # random + unique, set once, never changes
+            # set once from the invoice date, never changes afterwards
+            self.number = make_invoice_number(self.date or date.today())
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -183,9 +194,7 @@ class Invoice(models.Model):
         return self.grand_total - self.advance - self.paid                   # Balance (after advance and paid)
 
 
-
 class InvoiceSettings(models.Model):
-   
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                  related_name='invoice_settings')
     signature = models.ImageField(upload_to='invoice_signatures/', blank=True, null=True)
