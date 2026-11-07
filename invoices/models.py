@@ -1,10 +1,10 @@
-import secrets
+import re
 import uuid
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.utils.text import slugify
 
 
@@ -30,14 +30,29 @@ def financial_year(d):
     return f'{start % 100:02d}-{(start + 1) % 100:02d}'
 
 
+INVOICE_START = 10001
+
+# NEW: modes shown in the Advance / Paid dropdowns
+PAYMENT_MODES = [
+    ('cash', 'Cash'),
+    ('upi', 'UPI'),
+    ('bank', 'Bank Transfer'),
+    ('cheque', 'Cheque'),
+    ('card', 'Card'),
+    ('other', 'Other'),
+]
+
+
 def make_invoice_number(inv_date):
-    """INV + 5 random digits / month / financial year, e.g. INV48291/10/26-27.
-    Retries until it is unique."""
+    """INV/<running number>/<month>/<financial year>, e.g. INV/10001/11/26-27.
+    The running number starts at 10001 and goes up by 1 for every new invoice."""
     suffix = f'/{inv_date.month:02d}/{financial_year(inv_date)}'
-    while True:
-        number = f'INV{secrets.randbelow(90000) + 10000}{suffix}'
-        if not Invoice.objects.filter(number=number).exists():
-            return number
+    last = 0
+    for n in Invoice.objects.filter(number__startswith='INV/').values_list('number', flat=True):
+        m = re.match(r'INV/(\d+)/', n)
+        if m:
+            last = max(last, int(m.group(1)))
+    return f'INV/{max(last + 1, INVOICE_START)}{suffix}'
 
 
 class Client(models.Model):
@@ -73,7 +88,7 @@ class Invoice(models.Model):
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name='invoices')
     slug = models.SlugField(max_length=80, unique=True, null=True, blank=True, editable=False)
 
-    # Invoice Number (auto, unique): INV + 5 digits / month / financial year, e.g. INV48291/10/26-27
+    # Invoice Number (auto, unique): INV/<running number>/<month>/<financial year>, e.g. INV/10001/11/26-27
     number = models.CharField(max_length=30, unique=True, blank=True, editable=False)
     date = models.DateField()                                   # Invoice Date
     due_date = models.DateField(null=True, blank=True)          # Due Date
@@ -90,7 +105,7 @@ class Invoice(models.Model):
 
     # Invoice level Custom Field: [{"label": "PO Number", "value": "PO-123"}]
     custom_fields = models.JSONField(default=list, blank=True)
-
+    extra_fields = models.JSONField(default=list, blank=True)
     discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)   # Discount (%)
 
     # OLD invoice-level tax rows, kept so invoices saved before per-item GST still work:
@@ -106,6 +121,12 @@ class Invoice(models.Model):
     advance = models.DecimalField(max_digits=12, decimal_places=2, default=0)           # Advance (received before / with the order)
     paid = models.DecimalField(max_digits=12, decimal_places=2, default=0)              # Paid
 
+    # NEW: how the advance / paid money was received
+    advance_mode = models.CharField(max_length=10, choices=PAYMENT_MODES, blank=True)
+    paid_mode = models.CharField(max_length=10, choices=PAYMENT_MODES, blank=True)
+    payment_ref = models.CharField(max_length=100, blank=True)                          # Txn ID / cheque no. (optional)
+
+    is_cancelled = models.BooleanField(default=False)
     # Company signature image shown at the bottom of the invoice
     signature = models.ImageField(upload_to='invoice_signatures/', blank=True, null=True)
     seal = models.ImageField(upload_to='invoice_seals/', blank=True, null=True)
@@ -117,10 +138,21 @@ class Invoice(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = make_slug('invoice', Invoice)
-        if not self.number:
-            # set once from the invoice date, never changes afterwards
+        if self.number:
+            return super().save(*args, **kwargs)
+
+        # new invoice: number is set once from the invoice date and never changes.
+        # If two invoices are saved at the same instant and get the same number,
+        # the unique constraint rejects one, so retry with the next number.
+        for attempt in range(5):
             self.number = make_invoice_number(self.date or date.today())
-        super().save(*args, **kwargs)
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                self.number = ''
+                if attempt == 4:
+                    raise
 
     def __str__(self):
         return self.number
@@ -199,3 +231,24 @@ class InvoiceSettings(models.Model):
                                  related_name='invoice_settings')
     signature = models.ImageField(upload_to='invoice_signatures/', blank=True, null=True)
     seal = models.ImageField(upload_to='invoice_seals/', blank=True, null=True)
+
+
+class Service(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                              related_name='invoice_services')
+    slug = models.SlugField(max_length=80, unique=True, null=True, blank=True, editable=False)
+    name = models.CharField(max_length=200)                              # Service
+    sac_code = models.CharField('SAC Code', max_length=20, blank=True)   # SAC ID
+    description = models.TextField(blank=True)                           # pre-written description
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = make_slug(self.name, Service)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name

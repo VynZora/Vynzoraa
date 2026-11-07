@@ -16,7 +16,13 @@ urlpatterns = [
 
     path('invoices/list', views.invoice_list, name='invoice_list'),
     path('invoices/create/', views.invoice_form, name='invoice_create'),   # must stay above the slug paths
+    path('invoices/export/', views.invoice_export, name='invoice_export'),
     path('invoices/<slug:slug>/', views.invoice_detail, name='invoice_detail'),
     path('invoices/<slug:slug>/edit/', views.invoice_form, name='invoice_edit'),
     path('invoices/<slug:slug>/delete/', views.invoice_delete, name='invoice_delete'),
+    path('invoices/<slug:slug>/cancel/', views.invoice_cancel, name='invoice_cancel'),
+    path('invoices/<slug:slug>/duplicate/', views.invoice_duplicate, name='invoice_duplicate'),
+path('services/new/', views.service_create, name='service_create'),
+path('services/<int:pk>/delete/', views.service_delete, name='service_delete'),
+
 ]

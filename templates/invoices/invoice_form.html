@@ -34,10 +34,11 @@
   }
   .inv-wrap .btn { background:var(--grad); border:0; color:#fff; border-radius:10px; font-weight:600; padding:9px 18px; }
   .inv-wrap .btn.dark { background:#fff; color:var(--brand-2); border:1px solid var(--brand-line); }
+  .inv-wrap .btn.danger { background:linear-gradient(135deg,#f87171,#ef4444); }
   .inv-wrap .btn:hover { filter:brightness(1.06); }
 
   .party small { display:block; font-weight:700; font-size:12px; color:var(--brand-2); }
-  .party span { font-size:12px; white-space:pre-line; color:#6b7280; }
+  .party span { font-size:12px; white-space:pre-line; color:#6b7280; word-break:break-word; }
 
   .client-box { position:relative; }
   .client-list { position:absolute; left:0; right:0; top:100%; z-index:50; background:#fff; border:1px solid var(--field-line);
@@ -53,7 +54,7 @@
 
   /* items */
   .items-box { background:var(--brand-soft); border:1px solid var(--brand-line); border-radius:12px; margin-top:16px; overflow:hidden; }
-  .items-head, .item-row { display:grid; grid-template-columns:3fr 1fr 1fr 1fr 1.2fr 50px; gap:10px; align-items:start; }
+  .items-head, .item-row { display:grid; grid-template-columns:3fr 1fr 1fr 1fr 1fr 1.2fr 50px; gap:10px; align-items:start; }
   .items-head { background:var(--grad); color:#fff; font-size:12px; font-weight:700; padding:12px; }
   .item-row { padding:12px; border-bottom:1px solid var(--brand-line); }
   .item-row .amount { text-align:center; padding-top:8px; font-size:13px; }
@@ -64,6 +65,19 @@
               background:var(--grad); color:#fff; font-weight:600; font-size:13px; cursor:pointer; }
   .add-item:hover { filter:brightness(1.06); }
   .del-btn { background:none; border:0; color:#ef4444; font-size:18px; cursor:pointer; padding-top:4px; }
+
+  /* service dropdown (floats above everything, so the items box can't clip it) */
+  #svcDrop { position:fixed; z-index:2000; display:none; background:#fff; border:1px solid #e5e7eb;
+             border-radius:10px; box-shadow:0 10px 24px rgba(0,0,0,.15); max-height:260px; overflow-y:auto; }
+  #svcDrop .svc-item { display:flex; align-items:center; justify-content:space-between; gap:8px;
+                       padding:8px 12px; font-size:13px; cursor:pointer; }
+  #svcDrop .svc-item:hover { background:#f3f1fb; }
+  #svcDrop .svc-item small { color:#9ca3af; margin-left:6px; }
+  #svcDrop .svc-del { background:none; border:0; color:#ef4444; font-size:18px; line-height:1; cursor:pointer; padding:0 4px; }
+  #svcDrop .svc-none { padding:9px 12px; font-size:13px; color:#9ca3af; }
+  #svcDrop .svc-new { padding:9px 12px; font-size:13px; font-weight:600; color:#764ba2; cursor:pointer;
+                      border-top:1px solid #e5e7eb; position:sticky; bottom:0; background:#fff; }
+  #svcDrop .svc-new:hover { background:#f3f1fb; }
 
   /* panels + totals */
   .panel-title { background:var(--brand-soft); color:var(--brand-2); padding:10px 14px; font-size:12px; font-weight:700;
@@ -76,8 +90,30 @@
   .totals .t-row input { width:120px; text-align:right; }
   .totals .t-row small { color:#9ca3af; display:block; font-size:11px; }
   .cf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-bottom:6px; }
+  .ef-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-bottom:6px; align-items:center; }  /* Additional Fields */
   .mf-row { display:grid; grid-template-columns:1fr 1fr 30px; gap:6px; margin-top:6px; align-items:center; }
-  .chg-row { display:grid; grid-template-columns:1fr 110px 30px; gap:6px; margin-bottom:6px; align-items:center; }
+
+  /* Other Charges: label | value | ₹ or % | remove */
+  .chg-row { display:grid; grid-template-columns:1fr 100px 62px 30px; gap:6px; margin-bottom:6px; align-items:center; }
+  .totals .t-row .chg-row input { width:100%; }
+  .totals .t-row .chg-row input[type=text] { text-align:left; }
+  .totals .t-row .chg-row select { padding:10px 8px; }
+  .totals .t-row .chg-row .chg-calc { grid-column:1 / -1; text-align:right; font-size:12px; color:var(--brand-2); font-weight:600; margin:-2px 4px 4px 0; }
+
+  /* ===== Payment received (Advance / Paid in ONE block) ===== */
+  .totals .t-row.pay-row { display:block; }
+  .totals .t-row.pay-row .pr-top { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .totals .t-row.pay-row select:disabled { background:#f3f4f6; color:#9ca3af; cursor:not-allowed; }
+  .totals .t-row.pay-row input.full { width:100%; text-align:left; }
+
+  .totals .t-row.pay-row.stack > label { display:block; margin:0 0 6px; font-size:13px; font-weight:600; color:var(--ink); }
+  .totals .t-row.pay-row.stack > label small { display:block; font-weight:400; font-size:11px; color:#9ca3af; margin-top:2px; }
+  .totals .t-row.pay-row.stack > label.mode-lbl { margin:12px 0 6px; font-size:11px; font-weight:700; color:var(--brand-2); }
+  .totals .t-row.pay-row.stack > input:not([type=hidden]),
+  .totals .t-row.pay-row.stack > select { display:block; width:100%; text-align:left; }
+
+  /* Additional Fields inside the totals box: inputs fill the row, left aligned */
+  .totals .t-row .ef-row input { width:100%; text-align:left; }
 
   /* signature / seal preview with remove (X) button */
   .prev-wrap { position:relative; display:inline-block; margin-top:8px; padding:6px; border:1px dashed var(--brand-line);
@@ -90,6 +126,34 @@
 
   .success-ico { font-size:64px; color:#22c55e; line-height:1; }
 
+  /* ===== Toast popups (success / error / warning / info) ===== */
+  #toastBox { position:fixed; top:20px; right:20px; z-index:3000; display:flex; flex-direction:column;
+              gap:10px; pointer-events:none; }
+  .toast-pop { pointer-events:auto; display:flex; align-items:center; gap:12px; min-width:280px; max-width:380px;
+               padding:14px 18px; border-radius:14px; color:#fff; font-size:13px; font-weight:600; line-height:1.4;
+               box-shadow:0 10px 28px rgba(0,0,0,.18); cursor:pointer; animation:toastIn .3s ease; }
+  .toast-pop.hide { animation:toastOut .25s ease forwards; }
+  .toast-pop.success,
+.toast-pop.error,
+.toast-pop.warning,
+.toast-pop.info { background:linear-gradient(135deg,#12c99b 0%,#00b386 100%); }
+  .toast-ico { width:28px; height:28px; border-radius:50%; background:#fff; display:flex; align-items:center;
+               justify-content:center; flex:none; font-size:18px; }
+  .toast-pop.success .toast-ico,
+.toast-pop.error   .toast-ico,
+.toast-pop.warning .toast-ico,
+.toast-pop.info    .toast-ico { color:#00b386; }
+  .toast-msg { flex:1; word-break:break-word; }
+  @keyframes toastIn  { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }
+  @keyframes toastOut { to   { opacity:0; transform:translateX(40px); } }
+  @media (max-width:480px) {
+    #toastBox { left:12px; right:12px; top:12px; }
+    .toast-pop { min-width:0; max-width:none; }
+  }
+
+  /* confirm popup */
+  .confirm-ico { font-size:56px; color:#f59e0b; line-height:1; }
+
   @media (max-width:760px) {
     .items-head { display:none; }
     .item-row { grid-template-columns:1fr 1fr; }
@@ -101,10 +165,12 @@
 {% block content %}
 <h2 class="page-title">{% if editing %}Edit Invoice{% else %}Create Invoice{% endif %}</h2>
 
+<!-- toast popups appear here -->
+<div id="toastBox"></div>
+
 <form id="invoiceForm" method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
-  <div id="formErrors" class="msg error" style="display:none"></div>
-  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if form.non_field_errors %}<div id="serverErrors" hidden>{{ form.non_field_errors|striptags }}</div>{% endif %}
 
   <div class="inv-wrap">
     <div class="sec-head"><i class="mdi mdi-file-document-outline"></i> Invoice Information</div>
@@ -124,9 +190,11 @@
             <i class="mdi mdi-plus"></i> New Client
           </button>
         </div>
+        <!-- Bill To / Ship To / GST: filled automatically when a client is selected -->
         <div class="row mt-3 party">
-          <div class="col-6"><small>Bill To:</small><span id="billTo">N/A</span></div>
-          <div class="col-6"><small>Ship To:</small><span id="shipTo">N/A</span></div>
+          <div class="col-4"><small>Bill To:</small><span id="billTo">N/A</span></div>
+          <div class="col-4"><small>Ship To:</small><span id="shipTo">N/A</span></div>
+          <div class="col-4"><small>GST:</small><span id="clientGst">N/A</span></div>
         </div>
       </div>
 
@@ -181,19 +249,21 @@
     <!-- ===== Items ===== -->
     <div class="items-box">
       <div class="items-head">
-        <div>Product</div><div>Qty</div><div>Rate</div><div>GST %</div><div class="text-center">Amount</div><div class="text-center">Action</div>
+        <div>Product</div><div>SAC / HSN</div><div>Qty</div><div>Rate</div><div>GST %</div><div class="text-center">Amount</div><div class="text-center">Action</div>
       </div>
       <div id="itemRows">
         {% for it in items %}
         <div class="item-row">
           <div>
-            <input type="text" name="product" placeholder="Type or Select item" value="{{ it.product|default:'' }}">
+            <input type="text" name="product" class="product" autocomplete="off" placeholder="Select or type service" value="{{ it.product|default:'' }}">
             <textarea name="description" rows="2" placeholder="Description" class="mt-2">{{ it.description|default:'' }}</textarea>
+          </div>
+          <div>
+            <input type="text" name="hsn" placeholder="SAC / HSN" value="{{ it.hsn|default:'' }}">
           </div>
           <div>
             <input type="number" step="any" min="0" name="qty" class="qty" value="{{ it.qty|default:'1' }}">
             <input type="text" name="unit" placeholder="Unit" class="mt-2" value="{{ it.unit|default:'' }}">
-            <input type="text" name="hsn" placeholder="HSN Code" class="mt-2" value="{{ it.hsn|default:'' }}">
           </div>
           <div><input type="number" step="any" min="0" name="rate" class="rate" value="{{ it.rate|default:'0' }}"></div>
           <div><input type="number" step="any" min="0" name="item_tax" class="item-tax" placeholder="0" value="{{ it.tax|default:'0' }}"></div>
@@ -282,18 +352,23 @@
 
         <div class="t-row"><span>Shipping Charges</span><input type="number" step="any" name="shipping" id="shipping" value="{{ form.shipping.value|default:'0' }}"></div>
 
-        <!-- Extra charges (custom fields that add to the total) -->
+        <!-- Extra charges: each row is a fixed ₹ amount or a % of (sub total - discount) -->
         <div class="t-row" style="display:block">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <span>Other Charges<small>e.g. Packing, Handling, Service fee</small></span>
+            <span>Other Charges<small>e.g. Packing, Handling, Service fee &mdash; choose ₹ or %</small></span>
             <button type="button" class="link-btn" id="addCharge"><i class="mdi mdi-plus-circle-outline"></i> Add Field</button>
           </div>
           <div id="chargeBox">
             {% for c in charges %}
             <div class="chg-row">
               <input type="text" name="charge_label" placeholder="Label" value="{{ c.label }}">
-              <input type="number" step="any" name="charge_amount" class="chg-amt" placeholder="0" value="{{ c.amount }}">
+              <input type="number" step="any" min="0" name="charge_amount" class="chg-amt" placeholder="0" value="{% firstof c.value c.amount %}">
+              <select name="charge_type" class="chg-type">
+                <option value="fixed" {% if c.type != 'percent' %}selected{% endif %}>₹</option>
+                <option value="percent" {% if c.type == 'percent' %}selected{% endif %}>%</option>
+              </select>
               <button type="button" class="del-btn remove-charge"><i class="mdi mdi-close"></i></button>
+              <small class="chg-calc"></small>
             </div>
             {% endfor %}
           </div>
@@ -308,10 +383,58 @@
         </div>
         <div class="t-row grand"><span>Grand Total</span><span>₹ <b id="grandTotal">0.00</b></span></div>
 
-        <!-- Advance received before / with the order (deducted from the balance) -->
-        <div class="t-row"><span>Advance<small>Amount received in advance</small></span><input type="number" step="any" min="0" name="advance" id="advance" value="{{ form.advance.value|default:'0' }}"></div>
+        <!-- ===== Payment received: ONE block. Pick Advance or Paid, enter amount, pick mode ===== -->
+        <div class="t-row pay-row stack">
+          <label for="payType">Payment Received <small>Choose Advance or Paid, then enter the amount</small></label>
+          <select id="payType">
+            <option value="advance">Advance Recieved</option>
+            <option value="paid">Payment Received</option>
+          </select>
 
-        <div class="t-row"><span>Paid</span><input type="number" step="any" min="0" name="paid" id="paid" value="{{ form.paid.value|default:'0' }}"></div>
+          <label for="payAmount" class="mode-lbl">Amount</label>
+          <input type="number" step="any" min="0" id="payAmount" value="0">
+
+          <label for="payMode" class="mode-lbl"><i class="mdi mdi-wallet-outline"></i> Mode of payment</label>
+          <select id="payMode">
+            <option value="">Select mode</option>
+            {% for code, label in payment_modes %}
+            <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+
+          <!-- real fields sent to the server (filled by JS, same names as before) -->
+          <input type="hidden" name="advance" id="advance" value="{{ form.advance.value|default:'0' }}">
+          <input type="hidden" name="paid" id="paid" value="{{ form.paid.value|default:'0' }}">
+          <input type="hidden" name="advance_mode" id="advanceMode" value="{{ form.instance.advance_mode|default:'' }}">
+          <input type="hidden" name="paid_mode" id="paidMode" value="{{ form.instance.paid_mode|default:'' }}">
+        </div>
+
+        <!-- ===== Payment reference (shown only when some money is received) ===== -->
+        <div class="t-row pay-row" id="payRefRow" style="display:none">
+          <label for="paymentRef" style="margin:0 0 6px;font-size:12px;font-weight:600">Payment Reference <span style="color:#9ca3af;font-weight:400">(optional)</span></label>
+          <input type="text" class="full" name="payment_ref" id="paymentRef" maxlength="100"
+                 placeholder="UPI transaction ID, cheque number, bank reference..."
+                 value="{{ form.instance.payment_ref|default:'' }}">
+        </div>
+
+        <!-- ===== Additional Fields: any label + value, under mode of payment ===== -->
+        <div class="t-row pay-row" id="payFieldsRow">
+          <div class="pr-top">
+            <span>Additional Fields<small>Any label and value, e.g. Account No, IFSC, UPI ID</small></span>
+            <button type="button" class="link-btn" id="addEf"><i class="mdi mdi-plus-circle-outline"></i> Add Field</button>
+          </div>
+          <div id="efBox" style="margin-top:8px">
+            {% for f in extra_fields %}
+            <div class="ef-row">
+              <input type="text" name="ef_label" placeholder="Label" value="{{ f.label }}">
+              <input type="text" name="ef_value" placeholder="Value" value="{{ f.value }}">
+              <button type="button" class="del-btn remove-ef"><i class="mdi mdi-close"></i></button>
+            </div>
+            {% endfor %}
+            <div class="text-center text-muted" id="efEmpty" style="font-size:12px; {% if extra_fields %}display:none{% endif %}">No fields added</div>
+          </div>
+        </div>
+
         <div class="t-row shade" style="border-bottom:0"><span>Balance</span><span>₹ <b id="balance">0.00</b></span></div>
       </div>
       </div>
@@ -325,7 +448,7 @@
   </div>
 </form>
 
-<!-- ===== New client modal ===== -->
+<!-- ===== New client modal (Credit Limit removed, GST added) ===== -->
 <div class="modal fade" id="clientModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content inv-wrap" style="border-radius:16px">
@@ -336,7 +459,6 @@
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body sec-body">
-          <div id="clientErrors" class="msg error" style="display:none"></div>
           <div class="row2">
             <div><label>Organization Name *</label><input type="text" name="organization_name" required></div>
             <div><label>Client Name</label><input type="text" name="client_name"></div>
@@ -344,8 +466,7 @@
             <div><label>Contact Number</label><input type="text" name="contact_number"></div>
             <div><label>Address</label><textarea name="address" rows="2"></textarea></div>
             <div><label>Shipping Address</label><textarea name="shipping_address" rows="2"></textarea></div>
-            <div><label>TAX ID</label><input type="text" name="tax_id"></div>
-            <div><label>Credit Limit</label><input type="number" step="0.01" name="credit_limit" value="0"></div>
+            <div><label>GST Number</label><input type="text" name="tax_id" placeholder="e.g. 32ABCDE1234F1Z5" style="text-transform:uppercase"></div>
           </div>
           <label>Business Details</label>
           <textarea name="business_details" rows="2"></textarea>
@@ -355,6 +476,47 @@
           <button type="submit" class="btn" id="clientSaveBtn">Save Client</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== New service modal ===== -->
+<div class="modal fade" id="serviceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content inv-wrap" style="border-radius:16px">
+      <form id="serviceForm" method="post">
+        {% csrf_token %}
+        <div class="sec-head" style="justify-content:space-between">
+          <span>Add New Service</span>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body sec-body">
+          <label>Service *</label><input type="text" name="name" required>
+          <label>SAC Code</label><input type="text" name="sac_code" placeholder="e.g. 998314">
+          <label>Description</label><textarea name="description" rows="3"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn dark" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn" id="serviceSaveBtn">Save Service</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Confirm popup (replaces the browser confirm box) ===== -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content inv-wrap text-center p-3" style="border-radius:16px">
+      <div class="modal-body">
+        <div class="confirm-ico"><i class="mdi mdi-alert-circle-outline"></i></div>
+        <h5 class="mt-2" id="confirmTitle">Are you sure?</h5>
+        <p class="text-muted mb-0" id="confirmText"></p>
+        <div class="d-flex gap-2 justify-content-center mt-3">
+          <button type="button" class="btn dark" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn danger" id="confirmYes">Delete</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -386,13 +548,15 @@
 <template id="itemTpl">
   <div class="item-row">
     <div>
-      <input type="text" name="product" placeholder="Type or Select item">
+      <input type="text" name="product" class="product" autocomplete="off" placeholder="Select or type service">
       <textarea name="description" rows="2" placeholder="Description" class="mt-2"></textarea>
+    </div>
+    <div>
+      <input type="text" name="hsn" placeholder="SAC / HSN">
     </div>
     <div>
       <input type="number" step="any" min="0" name="qty" class="qty" value="1">
       <input type="text" name="unit" placeholder="Unit" class="mt-2">
-      <input type="text" name="hsn" placeholder="HSN Code" class="mt-2">
     </div>
     <div><input type="number" step="any" min="0" name="rate" class="rate" value="0"></div>
     <div><input type="number" step="any" min="0" name="item_tax" class="item-tax" placeholder="0" value="0"></div>
@@ -404,6 +568,7 @@
 </template>
 
 {{ clients_json|json_script:"clientData" }}
+{{ services_json|json_script:"serviceData" }}
 {% endblock %}
 
 {% block extra_js %}
@@ -413,6 +578,59 @@ document.addEventListener('DOMContentLoaded', function () {
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const num = v => parseFloat(v) || 0;
   const money = v => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  /* =====================================================
+     POPUPS
+     toast('message', 'success' | 'error' | 'warning' | 'info')
+     toastErrors(['msg 1', 'msg 2'])   -> one red toast per message
+     await askConfirm('text', 'Title', 'Button label') -> true / false
+     ===================================================== */
+  const ICONS = { success: 'mdi-check', error: 'mdi-close', warning: 'mdi-exclamation', info: 'mdi-information-variant' };
+
+  function toast(message, type = 'success', ms = 4500) {
+    const box = $('#toastBox');
+    const t = document.createElement('div');
+    t.className = 'toast-pop ' + type;
+    t.innerHTML = '<span class="toast-ico"><i class="mdi ' + (ICONS[type] || ICONS.info) + '"></i></span><span class="toast-msg"></span>';
+    t.querySelector('.toast-msg').textContent = message;      // textContent = safe, no HTML injection
+    box.appendChild(t);
+
+    let gone = false;
+    const close = () => {
+      if (gone) return; gone = true;
+      t.classList.add('hide');
+      setTimeout(() => t.remove(), 260);
+    };
+    t.addEventListener('click', close);                        // click to dismiss
+    setTimeout(close, ms);                                     // auto dismiss
+    return t;
+  }
+  const toastErrors = list => (list && list.length ? list : ['Something went wrong.']).forEach(m => toast(m, 'error', 6000));
+
+  const confirmEl = $('#confirmModal');
+  const confirmModal = new bootstrap.Modal(confirmEl);
+  function askConfirm(text, title = 'Are you sure?', yesLabel = 'Delete') {
+    return new Promise(resolve => {
+      $('#confirmTitle').textContent = title;
+      $('#confirmText').textContent = text;
+      $('#confirmYes').textContent = yesLabel;
+      let answer = false;
+      const yes = $('#confirmYes');
+      const onYes = () => { answer = true; confirmModal.hide(); };
+      const onHidden = () => {
+        yes.removeEventListener('click', onYes);
+        confirmEl.removeEventListener('hidden.bs.modal', onHidden);
+        resolve(answer);
+      };
+      yes.addEventListener('click', onYes);
+      confirmEl.addEventListener('hidden.bs.modal', onHidden);
+      confirmModal.show();
+    });
+  }
+
+  // errors rendered by Django on page load
+  const serverErr = $('#serverErrors');
+  if (serverErr && serverErr.textContent.trim()) toast(serverErr.textContent.trim(), 'error', 6000);
 
   const clients = JSON.parse($('#clientData').textContent || '{}');
   const select = $('#id_client');
@@ -440,6 +658,7 @@ document.addEventListener('DOMContentLoaded', function () {
     search.value = c.name;
     $('#billTo').textContent = c.address || 'N/A';
     $('#shipTo').textContent = c.shipping_address || c.address || 'N/A';
+    $('#clientGst').textContent = c.tax_id || 'N/A';      // client's GST, prefilled like the address
     list.style.display = 'none';
   }
   search.addEventListener('focus', () => renderList(''));
@@ -463,6 +682,7 @@ document.addEventListener('DOMContentLoaded', function () {
   rowsBox.addEventListener('click', e => {
     if (e.target.closest('.remove-item')) {
       if ($$('.item-row', rowsBox).length > 1) e.target.closest('.item-row').remove();
+      else toast('An invoice needs at least one item.', 'warning');
       recalc();
     }
     if (e.target.closest('.toggle-custom')) {
@@ -470,6 +690,140 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
   rowsBox.addEventListener('input', recalc);
+
+  /* ---------- Service dropdown (pick, delete, create) ---------- */
+  const services = JSON.parse($('#serviceData').textContent || '[]');
+  const csrf = $('#invoiceForm [name=csrfmiddlewaretoken]').value;
+  const delUrl = "{% url 'invoices:service_delete' 0 %}";      // .../services/0/delete/
+  const serviceModal = new bootstrap.Modal($('#serviceModal'));
+  const dd = document.createElement('div');
+  dd.id = 'svcDrop';
+  document.body.appendChild(dd);
+  let activeInput = null;
+
+  function showServices() {
+    if (!activeInput) return;
+    const q = activeInput.value.trim().toLowerCase();
+    const matches = services.filter(s =>
+      s.name.toLowerCase().includes(q) || (s.sac || '').toLowerCase().includes(q));
+    dd.innerHTML = '';
+    if (!matches.length) dd.innerHTML = '<div class="svc-none">No services found</div>';
+    matches.forEach(s => {
+      const d = document.createElement('div');
+      d.className = 'svc-item';
+      d.dataset.id = s.id;
+      const label = document.createElement('span');
+      label.textContent = s.name;
+      if (s.sac) {
+        const sm = document.createElement('small');
+        sm.textContent = 'SAC ' + s.sac;
+        label.appendChild(sm);
+      }
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'svc-del';
+      del.title = 'Delete service';
+      del.innerHTML = '&times;';
+      d.append(label, del);
+      dd.appendChild(d);
+    });
+    const add = document.createElement('div');
+    add.className = 'svc-new';
+    add.textContent = '+ New Service';
+    dd.appendChild(add);
+
+    const r = activeInput.getBoundingClientRect();
+    dd.style.left = r.left + 'px';
+    dd.style.top = (r.bottom + 4) + 'px';
+    dd.style.width = Math.max(r.width, 300) + 'px';
+    dd.style.display = 'block';
+  }
+  const hideServices = () => { dd.style.display = 'none'; };
+
+  rowsBox.addEventListener('focusin', e => {
+    if (e.target.classList.contains('product')) { activeInput = e.target; showServices(); }
+  });
+  rowsBox.addEventListener('input', e => {
+    if (e.target.classList.contains('product')) { activeInput = e.target; showServices(); }
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#svcDrop') && !e.target.classList.contains('product')) hideServices();
+  });
+  window.addEventListener('scroll', hideServices, true);
+  window.addEventListener('resize', hideServices);
+
+  // fill product name, SAC and description of one item row
+  function fillRow(row, s) {
+    if (!row) return;
+    $('[name=product]', row).value = s.name;
+    $('[name=hsn]', row).value = s.sac || '';
+    $('[name=description]', row).value = s.description || '';
+  }
+
+  dd.addEventListener('click', async e => {
+    // delete a service
+    const del = e.target.closest('.svc-del');
+    if (del) {
+      e.stopPropagation();
+      const id = del.closest('.svc-item').dataset.id;
+      const s = services.find(x => String(x.id) === id);
+      hideServices();
+      const ok = await askConfirm(
+        'Delete service "' + (s ? s.name : '') + '"? Old invoices are not affected.',
+        'Delete Service', 'Delete');
+      if (!ok) return;
+      try {
+        const res = await fetch(delUrl.replace('/0/', '/' + id + '/'), {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.ok) {
+          services.splice(services.indexOf(s), 1);
+          toast('Service "' + (s ? s.name : '') + '" deleted.', 'success');
+        } else {
+          toast('Could not delete the service.', 'error');
+        }
+      } catch (x) { toast('Could not delete the service.', 'error'); }
+      return;
+    }
+    // create a new service
+    if (e.target.closest('.svc-new')) {
+      $('#serviceForm [name=name]').value = activeInput ? activeInput.value.trim() : '';
+      hideServices();
+      serviceModal.show();
+      return;
+    }
+    // pick a service
+    const item = e.target.closest('.svc-item');
+    if (item && activeInput) {
+      const s = services.find(x => String(x.id) === item.dataset.id);
+      if (s) fillRow(activeInput.closest('.item-row'), s);
+      hideServices();
+    }
+  });
+
+  /* ---------- Save new service (AJAX) ---------- */
+  $('#serviceForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const btn = $('#serviceSaveBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch("{% url 'invoices:service_create' %}", {
+        method: 'POST', body: new FormData(this),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await res.json();
+      if (!data.ok) { toastErrors(data.errors); return; }
+      services.push({ id: data.id, name: data.name, sac: data.sac, description: data.description });
+      if (activeInput) fillRow(activeInput.closest('.item-row'), data);   // fill the row you were on
+      this.reset();
+      serviceModal.hide();
+      toast('Service "' + data.name + '" added.', 'success');
+    } catch (x) {
+      toast('Could not save the service. Please try again.', 'error');
+    } finally { btn.disabled = false; }
+  });
 
   /* ---------- Custom column (label + value shown under Date) ---------- */
   $('#addMf').onclick = () => {
@@ -502,23 +856,92 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!$$('.cf-row').length) $('#cfEmpty').style.display = 'block';
   });
 
-  /* ---------- Other charges (custom amount fields) ---------- */
+  /* ---------- Additional fields (any label + value, under mode of payment) ---------- */
+  $('#addEf').onclick = () => {
+    const d = document.createElement('div');
+    d.className = 'ef-row';
+    d.innerHTML = '<input type="text" name="ef_label" placeholder="Label">' +
+      '<input type="text" name="ef_value" placeholder="Value">' +
+      '<button type="button" class="del-btn remove-ef"><i class="mdi mdi-close"></i></button>';
+    $('#efBox').insertBefore(d, $('#efEmpty'));
+    $('#efEmpty').style.display = 'none';
+  };
+  $('#efBox').addEventListener('click', e => {
+    const b = e.target.closest('.remove-ef');
+    if (!b) return;
+    b.parentElement.remove();
+    if (!$$('.ef-row').length) $('#efEmpty').style.display = 'block';
+  });
+
+  /* ---------- Other charges (label + value + ₹ / %) ---------- */
   $('#addCharge').onclick = () => {
     const d = document.createElement('div');
     d.className = 'chg-row';
     d.innerHTML = '<input type="text" name="charge_label" placeholder="Label">' +
-      '<input type="number" step="any" name="charge_amount" class="chg-amt" placeholder="0">' +
-      '<button type="button" class="del-btn remove-charge"><i class="mdi mdi-close"></i></button>';
+      '<input type="number" step="any" min="0" name="charge_amount" class="chg-amt" placeholder="0">' +
+      '<select name="charge_type" class="chg-type"><option value="fixed">₹</option><option value="percent">%</option></select>' +
+      '<button type="button" class="del-btn remove-charge"><i class="mdi mdi-close"></i></button>' +
+      '<small class="chg-calc"></small>';
     $('#chargeBox').appendChild(d);
+    recalc();
   };
   $('#chargeBox').addEventListener('click', e => {
     const b = e.target.closest('.remove-charge');
     if (b) { b.parentElement.remove(); recalc(); }
   });
   $('#chargeBox').addEventListener('input', recalc);
+  $('#chargeBox').addEventListener('change', recalc);   // fires when ₹ / % is switched
 
   $('#adjSign').onclick = () => { const a = $('#adjustment'); a.value = -num(a.value); recalc(); };
-  ['discount', 'shipping', 'adjustment', 'advance', 'paid'].forEach(id => $('#' + id).addEventListener('input', recalc));
+  ['discount', 'shipping', 'adjustment'].forEach(id => $('#' + id).addEventListener('input', recalc));
+
+  /* ---------- Payment received: ONE block (Advance / Paid) ----------
+     The visible Type + Amount + Mode fields write into the hidden
+     advance / paid / advance_mode / paid_mode inputs, so the server
+     receives exactly the same field names as before. */
+  const payType = $('#payType'), payAmount = $('#payAmount'), payMode = $('#payMode');
+  const hAdv = $('#advance'), hPaid = $('#paid');
+  const hAdvMode = $('#advanceMode'), hPaidMode = $('#paidMode');
+
+  // show saved values when editing (Paid is shown if it has an amount, else Advance)
+  (function initPayment() {
+    if (num(hPaid.value) > 0) {
+      payType.value = 'paid';
+      payAmount.value = hPaid.value;
+      payMode.value = hPaidMode.value;
+    } else if (num(hAdv.value) > 0) {
+      payType.value = 'advance';
+      payAmount.value = hAdv.value;
+      payMode.value = hAdvMode.value;
+    } else {
+      payAmount.value = 0;
+    }
+  })();
+
+  // user changed type / amount / mode -> copy into the matching hidden fields
+  function pushPayment() {
+    const isPaid = payType.value === 'paid';
+    const amt = num(payAmount.value);
+    hAdv.value = isPaid ? 0 : amt;
+    hPaid.value = isPaid ? amt : 0;
+    hAdvMode.value = isPaid ? '' : payMode.value;
+    hPaidMode.value = isPaid ? payMode.value : '';
+    recalc();
+  }
+  ['input', 'change'].forEach(ev => {
+    payType.addEventListener(ev, pushPayment);
+    payAmount.addEventListener(ev, pushPayment);
+    payMode.addEventListener(ev, pushPayment);
+  });
+
+  /* ---------- Mode of payment: enabled only when the amount is above 0 ---------- */
+  function syncModes() {
+    const amt = num(payAmount.value);
+    payMode.disabled = amt <= 0;
+    if (amt <= 0) { payMode.value = ''; hAdvMode.value = ''; hPaidMode.value = ''; }
+    // reference box appears once any money is received
+    $('#payRefRow').style.display = (num(hAdv.value) > 0 || num(hPaid.value) > 0) ? 'block' : 'none';
+  }
 
   /* ---------- Totals (GST per item, shown combined) ---------- */
   function recalc() {
@@ -534,15 +957,28 @@ document.addEventListener('DOMContentLoaded', function () {
       tax += gst;
     });
     const disc = sub * discPct / 100;
+    const base = sub - disc;            // % charges apply on (sub total - discount)
+
     let charges = 0;
-    $$('.chg-amt').forEach(c => { charges += num(c.value); });
+    $$('.chg-row').forEach(r => {
+      const v = num($('.chg-amt', r).value);
+      const isPct = $('.chg-type', r).value === 'percent';
+      const amt = isPct ? base * v / 100 : v;
+      charges += amt;
+      // calculated amount shown under this row
+      $('.chg-calc', r).textContent = isPct
+        ? v + '% of ₹ ' + money(base) + ' = ₹ ' + money(amt)
+        : '₹ ' + money(amt);
+    });
+
     const grand = sub - disc + tax + num($('#shipping').value) + charges + num($('#adjustment').value);
     $('#subTotal').textContent = money(sub);
     $('#discAmt').textContent = money(disc);
     $('#taxAmt').textContent = money(tax);
     $('#grandTotal').textContent = money(grand);
-    // balance = grand total - advance - paid
-    $('#balance').textContent = money(grand - num($('#advance').value) - num($('#paid').value));
+    // balance = grand total - advance - paid (hidden fields hold the real values)
+    $('#balance').textContent = money(grand - num(hAdv.value) - num(hPaid.value));
+    syncModes();
   }
   recalc();
 
@@ -576,23 +1012,29 @@ document.addEventListener('DOMContentLoaded', function () {
   const clientModal = new bootstrap.Modal($('#clientModal'));
   $('#clientForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    const btn = $('#clientSaveBtn'), err = $('#clientErrors');
-    btn.disabled = true; err.style.display = 'none';
+    const btn = $('#clientSaveBtn');
+    btn.disabled = true;
     try {
       const res = await fetch("{% url 'invoices:client_quick_add' %}", {
         method: 'POST', body: new FormData(this),
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       const data = await res.json();
-      if (!data.ok) { err.innerHTML = data.errors.join('<br>'); err.style.display = 'block'; return; }
-      clients[data.id] = { name: data.name, address: data.address, shipping_address: data.shipping_address };
+      if (!data.ok) { toastErrors(data.errors); return; }
+      clients[data.id] = {
+        name: data.name,
+        address: data.address,
+        shipping_address: data.shipping_address,
+        tax_id: data.tax_id
+      };
       const opt = new Option(data.name, data.id, true, true);
       select.add(opt);
       pickClient(String(data.id));
       this.reset();
       clientModal.hide();
+      toast('Client "' + data.name + '" added.', 'success');
     } catch (x) {
-      err.textContent = 'Could not save the client. Please try again.'; err.style.display = 'block';
+      toast('Could not save the client. Please try again.', 'error');
     } finally { btn.disabled = false; }
   });
 
@@ -605,11 +1047,17 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   $('#invoiceForm').addEventListener('submit', async function (e) {
     e.preventDefault();
-    const btn = $('#saveBtn'), err = $('#formErrors');
-    err.style.display = 'none';
+    const btn = $('#saveBtn');
     if (!select.value) {
-      err.textContent = 'Please select a client.'; err.style.display = 'block';
-      window.scrollTo({ top: 0, behavior: 'smooth' }); return;
+      toast('Please select a client.', 'error');
+      search.focus();
+      return;
+    }
+    // a mode of payment is needed whenever an amount is entered
+    if (num(payAmount.value) > 0 && !payMode.value) {
+      toast('Please select the mode of payment for ' + (payType.value === 'paid' ? 'Paid' : 'Advance') + '.', 'warning');
+      payMode.focus();
+      return;
     }
     btn.disabled = true;
     try {
@@ -618,10 +1066,7 @@ document.addEventListener('DOMContentLoaded', function () {
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       const data = await res.json();
-      if (!data.ok) {
-        err.innerHTML = data.errors.join('<br>'); err.style.display = 'block';
-        window.scrollTo({ top: 0, behavior: 'smooth' }); return;
-      }
+      if (!data.ok) { toastErrors(data.errors); return; }
       $('#sNumber').textContent = data.number;
       $('#sClient').textContent = data.client;
       $('#sTotal').textContent = '₹ ' + data.grand_total;
@@ -629,7 +1074,7 @@ document.addEventListener('DOMContentLoaded', function () {
       $('#sView').href = data.detail_url;
       successModal.show();
     } catch (x) {
-      err.textContent = 'Something went wrong while saving. Please try again.'; err.style.display = 'block';
+      toast('Something went wrong while saving. Please try again.', 'error');
     } finally { btn.disabled = false; }
   });
 });

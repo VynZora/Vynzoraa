@@ -1,6 +1,6 @@
 from collections import Counter, defaultdict
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from django.contrib import messages
@@ -11,9 +11,13 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-
-from .forms import ClientForm, InvoiceForm
-from .models import Client, Invoice
+from io import BytesIO
+from django.http import HttpResponse
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from .forms import ClientForm, InvoiceForm, ServiceForm
+from .models import Client, Invoice, InvoiceSettings, Service, PAYMENT_MODES  # CHANGED
 
 INVOICE_GROUP = 'Invoice Admin'
 
@@ -73,6 +77,23 @@ def norm_product(name):
     return ''.join((name or '').lower().split())
 
 
+def clean_mode(value, amount):  # NEW
+    """Keep a payment mode only if it is a valid choice AND money was actually received."""
+    valid = {code for code, _ in PAYMENT_MODES}
+    return value if (value in valid and (amount or Decimal('0')) > 0) else ''
+
+
+def invoice_status(inv):
+    """One place that decides the status label shown everywhere."""
+    if inv.is_cancelled:
+        return 'Cancelled'
+    if inv.balance <= 0:
+        return 'Received'
+    if inv.paid + inv.advance > 0:
+        return 'Partially Received'
+    return 'Not Received'
+
+
 def invoice_payload(inv, client):
     """What the client-list modal needs to show one invoice card."""
     taxes = []
@@ -106,8 +127,14 @@ def invoice_payload(inv, client):
         'advance': money(inv.advance),
         'paid': money(inv.paid),
         'balance': money(inv.balance),
+        'advance_mode': inv.get_advance_mode_display(),   # NEW ('' when not set)
+        'paid_mode': inv.get_paid_mode_display(),         # NEW
+        'payment_ref': inv.payment_ref,                   # NEW
+        'status': invoice_status(inv),
         'detail_url': reverse('invoices:invoice_detail', args=[inv.slug]),
         'edit_url': reverse('invoices:invoice_edit', args=[inv.slug]),
+        'cancel_url': reverse('invoices:invoice_cancel', args=[inv.slug]),
+        'duplicate_url': reverse('invoices:invoice_duplicate', args=[inv.slug]),
     }
 
 
@@ -151,8 +178,9 @@ def client_list(request):
     rows, client_data = [], {}
     for c in clients:
         invs = list(c.invoices.all())
-        billed = sum((i.grand_total for i in invs), Decimal('0'))
-        balance = sum((i.balance for i in invs), Decimal('0'))
+        active = [i for i in invs if not i.is_cancelled]  # cancelled invoices don't count
+        billed = sum((i.grand_total for i in active), Decimal('0'))
+        balance = sum((i.balance for i in active), Decimal('0'))
         rows.append({'client': c, 'count': len(invs), 'billed': billed, 'balance': balance})
         client_data[str(c.pk)] = {
             'slug': c.slug,
@@ -201,8 +229,12 @@ def client_form(request, slug=None):
 @invoice_admin_required
 @require_POST
 def client_quick_add(request):
-    """Used by the 'New Client' modal on the invoice page. Returns JSON."""
-    form = ClientForm(request.POST)
+    """Used by the 'New Client' modal on the invoice page. Returns JSON.
+    The modal no longer has a Credit Limit box, so default it to 0 here."""
+    data = request.POST.copy()
+    if not data.get('credit_limit'):
+        data['credit_limit'] = '0'
+    form = ClientForm(data)
     if form.is_valid():
         client = form.save(commit=False)
         client.owner = request.user
@@ -213,6 +245,7 @@ def client_quick_add(request):
             'name': client.organization_name,
             'address': client.address,
             'shipping_address': client.shipping_address,
+            'tax_id': client.tax_id,
         })
     return JsonResponse({'ok': False, 'errors': form_error_list(form)}, status=400)
 
@@ -227,7 +260,6 @@ def client_delete(request, slug):
         client.delete()
         messages.success(request, 'Client deleted.')
     return redirect('invoices:client_list')
-
 
 # ---------- Invoice helpers ----------
 def _at(lst, i):
@@ -302,12 +334,58 @@ def parse_meta_fields(post):
     return out
 
 
-def parse_charges(post):
-    labels, amts = post.getlist('charge_label'), post.getlist('charge_amount')
+def parse_extra_fields(post):  # NEW
+    """Additional Fields: any label + value rows (Account No, IFSC, UPI ID, anything).
+    Separate from Custom Field, so it can be printed in its own block."""
+    labels, values = post.getlist('ef_label'), post.getlist('ef_value')
     out = []
-    for i in range(len(amts)):
-        if _at(amts, i) and _at(amts, i) != '0':
-            out.append({'label': _at(labels, i) or 'Charge', 'amount': _at(amts, i)})
+    for i in range(len(labels)):
+        if _at(labels, i):
+            out.append({'label': _at(labels, i), 'value': _at(values, i)})
+    return out
+
+
+def parse_charges(post, items):
+    """
+    Other Charges: each row is a label + value + type (fixed ₹ or percent %).
+    A percent charge is converted to a rupee amount here, so the model and the
+    invoice pages keep reading 'amount' exactly as before.
+    Percent base = sub total - discount (before GST / shipping).
+    """
+    labels = post.getlist('charge_label')
+    types = post.getlist('charge_type')
+    vals = post.getlist('charge_amount')
+
+    try:
+        disc = Decimal(post.get('discount_percent') or '0')
+    except InvalidOperation:
+        disc = Decimal('0')
+
+    sub = Decimal('0')
+    for it in items:
+        try:
+            sub += Decimal(it['qty']) * Decimal(it['rate'])
+        except InvalidOperation:
+            pass
+    base = sub - sub * disc / 100
+
+    out = []
+    for i in range(len(vals)):
+        raw = _at(vals, i)
+        if not raw or raw == '0':
+            continue
+        try:
+            v = Decimal(raw)
+        except InvalidOperation:
+            continue
+        kind = 'percent' if _at(types, i) == 'percent' else 'fixed'
+        amount = (base * v / 100).quantize(Decimal('0.01')) if kind == 'percent' else v
+        out.append({
+            'label': _at(labels, i) or 'Charge',
+            'type': kind,
+            'value': raw,           # what the user typed (e.g. 5)
+            'amount': str(amount),  # resolved ₹ amount used for totals
+        })
     return out
 
 
@@ -319,13 +397,7 @@ def invoice_list(request):
     data = {}
     product_labels = defaultdict(Counter)   # normalized key -> counts of each spelling
     for inv in invoices:
-        d = invoice_payload(inv, inv.client)
-        if inv.balance <= 0:
-            status = 'Paid'
-        elif inv.paid + inv.advance > 0:
-            status = 'Partial'
-        else:
-            status = 'Unpaid'
+        d = invoice_payload(inv, inv.client)   # already contains status, cancel_url, duplicate_url
         d.update({
             'client_name': inv.client.organization_name,
             'client_contact': inv.client.contact_number,
@@ -333,7 +405,6 @@ def invoice_list(request):
             'reference': inv.reference or '',
             'head_note': inv.head_note or '',
             'terms': inv.terms or '',
-            'status': status,
             'subtotal': money(inv.subtotal),
             'discount': money(inv.discount_amount),
             'shipping': money(inv.shipping),
@@ -357,12 +428,15 @@ def invoice_list(request):
         'filter_clients': Client.objects.filter(owner=request.user),
         'filter_products': filter_products,
     })
-from .models import Client, Invoice, InvoiceSettings
+
 
 @invoice_admin_required
 def invoice_form(request, slug=None):
     if slug:
         instance = get_object_or_404(Invoice, slug=slug, owner=request.user)
+        if instance.is_cancelled:  # cancelled invoices can't be edited
+            messages.error(request, 'A cancelled invoice cannot be edited.')
+            return redirect('invoices:invoice_list')
     else:
         instance = Invoice(owner=request.user, date=date.today())
         cid = request.GET.get('client', '')
@@ -381,12 +455,14 @@ def invoice_form(request, slug=None):
         taxes = parse_taxes(request.POST)
         custom_fields = parse_custom_fields(request.POST)
         meta_fields = parse_meta_fields(request.POST)
-        charges = parse_charges(request.POST)
+        extra_fields = parse_extra_fields(request.POST)   # NEW
+        charges = parse_charges(request.POST, items)   # needs items for % charges
     else:
         items = instance.items or []
         taxes = instance.taxes or []
         custom_fields = instance.custom_fields or []
         meta_fields = instance.meta_fields or []
+        extra_fields = instance.extra_fields or []        # NEW
         charges = instance.charges or []
 
     if request.method == 'POST' and form.is_valid():
@@ -400,15 +476,22 @@ def invoice_form(request, slug=None):
             inv.taxes = taxes
             inv.custom_fields = custom_fields
             inv.meta_fields = meta_fields
+            inv.extra_fields = extra_fields               # NEW
             inv.charges = charges
 
-            # NEW: did the user press the X button? (a fresh upload always wins)
+            # mode of payment (only kept when that amount is greater than 0)
+            inv.advance_mode = clean_mode(request.POST.get('advance_mode'), inv.advance)
+            inv.paid_mode = clean_mode(request.POST.get('paid_mode'), inv.paid)
+            has_money = (inv.advance or Decimal('0')) > 0 or (inv.paid or Decimal('0')) > 0
+            inv.payment_ref = (request.POST.get('payment_ref') or '').strip()[:100] if has_money else ''
+
+            # did the user press the X button? (a fresh upload always wins)
             remove_sig = (request.POST.get('remove_signature') == '1'
                           and not request.FILES.get('signature'))
             remove_seal = (request.POST.get('remove_seal') == '1'
                            and not request.FILES.get('seal'))
 
-            # NEW: clear it from this invoice.
+            # clear it from this invoice.
             # We do NOT delete the file from storage, because the same file
             # may be shared with the default and with other invoices.
             if remove_sig:
@@ -417,7 +500,7 @@ def invoice_form(request, slug=None):
                 inv.seal = ''
 
             # new invoice with no upload: copy the saved defaults
-            # NEW: but skip the copy if the user removed it
+            # but skip the copy if the user removed it
             if is_new:
                 if not request.FILES.get('signature') and not remove_sig and defaults.signature:
                     inv.signature = defaults.signature.name
@@ -428,11 +511,11 @@ def invoice_form(request, slug=None):
             # a new upload becomes the default for future invoices
             if request.FILES.get('signature'):
                 defaults.signature = inv.signature.name
-            elif remove_sig:                      # NEW: removing also clears the default
+            elif remove_sig:                      # removing also clears the default
                 defaults.signature = ''
             if request.FILES.get('seal'):
                 defaults.seal = inv.seal.name
-            elif remove_seal:                     # NEW
+            elif remove_seal:
                 defaults.seal = ''
             defaults.save()
 
@@ -454,9 +537,15 @@ def invoice_form(request, slug=None):
     clients = Client.objects.filter(owner=request.user)
     clients_json = {
         str(c.pk): {'name': c.organization_name, 'address': c.address,
-                    'shipping_address': c.shipping_address}
+                    'shipping_address': c.shipping_address,
+                    'tax_id': c.tax_id}                     # client's GST, shown when selected
         for c in clients
     }
+    # services for the Product dropdown
+    services_json = [{
+        'id': s.pk, 'name': s.name, 'sac': s.sac_code, 'description': s.description,
+    } for s in Service.objects.filter(owner=request.user)]
+
     item_rows = [{**it, 'custom_text': custom_to_text(it.get('custom'))} for it in items] or [{}]
     return render(request, 'invoices/invoice_form.html', {
         'form': form,
@@ -464,13 +553,49 @@ def invoice_form(request, slug=None):
         'taxes': taxes,
         'custom_fields': custom_fields,
         'meta_fields': meta_fields,
+        'extra_fields': extra_fields,     # NEW
         'charges': charges,
         'clients_json': clients_json,
+        'services_json': services_json,
+        'payment_modes': PAYMENT_MODES,
         'editing': bool(slug),
         'has_clients': clients.exists(),
         'default_signature': defaults.signature,
         'default_seal': defaults.seal,
     })
+
+
+_ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+         'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen',
+         'Eighteen', 'Nineteen']
+_TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+
+
+def _words(n):
+    """Whole number to words, Indian system (thousand, lakh, crore)."""
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + (' ' + _ONES[n % 10] if n % 10 else '')
+    if n < 1000:
+        return _ONES[n // 100] + ' Hundred' + (' ' + _words(n % 100) if n % 100 else '')
+    for div, name in ((10**7, 'Crore'), (10**5, 'Lakh'), (1000, 'Thousand')):
+        if n >= div:
+            q, r = divmod(n, div)
+            return _words(q) + ' ' + name + (' ' + _words(r) if r else '')
+
+
+def amount_in_words(value):
+    """5900 -> 'Rupees Five Thousand Nine Hundred Only.'"""
+    value = abs(Decimal(value)).quantize(Decimal('0.01'))
+    rupees = int(value)
+    paise = int((value - rupees) * 100)
+    text = 'Rupees ' + (_words(rupees) if rupees else 'Zero')
+    if paise:
+        text += ' and ' + _words(paise) + ' Paise'
+    return text + ' Only.'
+
+
 @invoice_admin_required
 def invoice_detail(request, slug):
     invoice = get_object_or_404(Invoice.objects.select_related('client'), slug=slug, owner=request.user)
@@ -478,7 +603,18 @@ def invoice_detail(request, slug):
     has_gst = any(r['tax'] > 0 for r in rows)
     gst_total = invoice.tax_amount
     show_gst = gst_total != 0
-    charges = invoice.charge_rows
+    # add the typed percentage (e.g. 9) to each charge so the page can show "SGST (9%)"
+    raw_charges = invoice.charges or []
+    charges = []
+    for i, c in enumerate(invoice.charge_rows):
+        raw = raw_charges[i] if i < len(raw_charges) else {}
+        pct = ''
+        if raw.get('type') == 'percent':
+            try:
+                pct = plain(Decimal(str(raw.get('value'))))
+            except (InvalidOperation, ValueError):
+                pct = ''
+        charges.append({**c, 'percent': pct})
     shipping, adjustment = invoice.shipping, invoice.adjustment
     summary_rows = (2 + (1 if show_gst else 0) + len(charges)
                     + (1 if shipping else 0) + (1 if adjustment else 0))
@@ -491,6 +627,17 @@ def invoice_detail(request, slug):
     overpaid = max(received - grand_total, Decimal('0'))
     is_settled = received > 0 and received >= grand_total
 
+    # advance-only invoice: the words box shows the advance received, not the grand total
+    advance_only = advance > 0 and paid <= 0
+    words_amount = advance if advance_only else grand_total
+    words_label = '' if advance_only else 'Amount in Words'
+        # billing-related meta fields (e.g. Next Billing Date) are also shown under Amount Received
+    BILLING_KEYS = ('billing', 'renew', 'next due', 'next payment')
+    billing_meta = [
+        m for m in (invoice.meta_fields or [])
+        if (m.get('label') or '').strip()
+        and any(k in m['label'].strip().lower() for k in BILLING_KEYS)
+    ]
     return render(request, 'invoices/invoice_detail.html', {
         'invoice': invoice,
         'company': COMPANY,
@@ -505,11 +652,16 @@ def invoice_detail(request, slug):
         'adjustment': adjustment,
         'advance': advance,
         'paid': paid,
-        'grand_total': grand_total,
         'balance': invoice.balance,
         'due': due,
+        'grand_total': grand_total,
+        'amount_words': amount_in_words(words_amount),
+        'words_label': words_label,
+        'advance_only' : advance_only,
         'overpaid': overpaid,
         'is_settled': is_settled,
+        'is_cancelled': invoice.is_cancelled,
+        'billing_meta' : billing_meta,
         'summary_rows': summary_rows,
         'auto_print': request.GET.get('download') == '1',
     })
@@ -517,6 +669,154 @@ def invoice_detail(request, slug):
 
 @invoice_admin_required
 @require_POST
+def invoice_cancel(request, slug):
+    inv = get_object_or_404(Invoice, slug=slug, owner=request.user)
+    if inv.is_cancelled:
+        messages.info(request, f'Invoice {inv.number} is already cancelled.')
+    else:
+        inv.is_cancelled = True
+        inv.save()
+        messages.success(request, f'Invoice {inv.number} has been cancelled.')
+    return redirect('invoices:invoice_list')
+
+
+@invoice_admin_required
+@require_POST
+def invoice_duplicate(request, slug):
+    """Copy an invoice. The copy gets a brand new invoice number, today's date,
+    no payments, and opens in the edit page so it can be adjusted.
+    extra_fields are copied along with the rest of the row."""
+    src = get_object_or_404(Invoice, slug=slug, owner=request.user)
+
+    new = get_object_or_404(Invoice, pk=src.pk)   # fresh copy of the same row
+    new.pk = None
+    new.id = None
+    new._state.adding = True
+    new.slug = ''          # regenerated on save
+    new.number = ''        # regenerated on save -> different invoice number
+    new.date = date.today()
+    # keep the same payment terms (days between date and due date)
+    new.due_date = (date.today() + (src.due_date - src.date)) if src.due_date else None
+    new.advance = Decimal('0')
+    new.paid = Decimal('0')
+    new.advance_mode = ''     # payments are not copied, so neither are their modes
+    new.paid_mode = ''
+    new.payment_ref = ''
+    new.is_cancelled = False
+    new.save()
+
+    messages.success(request, f'Invoice {src.number} copied as {new.number}.')
+    return redirect('invoices:invoice_edit', slug=new.slug)
+
+
+@invoice_admin_required
+@require_POST
 def invoice_delete(request, slug):
     get_object_or_404(Invoice, slug=slug, owner=request.user).delete()
     return redirect('invoices:invoice_list')
+
+
+# ---------- Services (create + delete only, used from the Product dropdown) ----------
+@invoice_admin_required
+@require_POST
+def service_create(request):
+    form = ServiceForm(request.POST)
+    if form.is_valid():
+        s = form.save(commit=False)
+        s.owner = request.user
+        s.save()
+        return JsonResponse({'ok': True, 'id': s.pk, 'name': s.name,
+                             'sac': s.sac_code, 'description': s.description})
+    return JsonResponse({'ok': False, 'errors': form_error_list(form)}, status=400)
+
+
+@invoice_admin_required
+@require_POST
+def service_delete(request, pk):
+    # Invoice items store plain text, so deleting a service never breaks old invoices.
+    get_object_or_404(Service, pk=pk, owner=request.user).delete()
+    return JsonResponse({'ok': True})
+
+
+@invoice_admin_required
+@require_POST
+def invoice_export(request):
+    """Excel file of the invoices the user sees on the list page (after filters)."""
+    slugs = request.POST.getlist('slugs')
+    invs = (Invoice.objects.filter(owner=request.user, slug__in=slugs)
+            .select_related('client').order_by('-date', '-pk'))
+
+    f = lambda v: float(v or 0)
+    head_fill = PatternFill('solid', fgColor='667EEA')
+    head_font = Font(bold=True, color='FFFFFF')
+    money_fmt = '#,##0.00'
+
+    wb = Workbook()
+
+    # ---------- Sheet 1: one row per invoice ----------
+    ws = wb.active
+    ws.title = 'Invoices'
+    heads = ['Invoice No', 'Client', 'Client GST', 'Contact', 'Created Date', 'Due Date', 'Reference',
+             'Sub Total', 'Discount', 'GST', 'Shipping', 'Adjustment', 'Grand Total',
+             'Advance', 'Paid', 'Balance', 'Advance Mode', 'Paid Mode', 'Payment Ref', 'Status']
+    ws.append(heads)
+
+    totals = {k: 0.0 for k in ('sub', 'disc', 'gst', 'ship', 'adj', 'grand', 'adv', 'paid', 'bal')}
+    for inv in invs:
+        c = inv.client
+        row = [
+            inv.number, c.organization_name, c.tax_id or '', c.contact_number or '',
+            inv.date, inv.due_date, inv.reference or '',
+            f(inv.subtotal), f(inv.discount_amount), f(inv.tax_amount), f(inv.shipping),
+            f(inv.adjustment), f(inv.grand_total), f(inv.advance), f(inv.paid), f(inv.balance),
+            inv.get_advance_mode_display(), inv.get_paid_mode_display(),
+            inv.payment_ref or '', invoice_status(inv),
+        ]
+        ws.append(row)
+        if not inv.is_cancelled:   # cancelled invoices are left out of the totals
+            for k, v in zip(totals, row[7:16]):
+                totals[k] += v
+
+    ws.append([''] + [''] * 6 + list(totals.values()))
+    for cell in ws[ws.max_row]:
+        cell.font = Font(bold=True)
+
+    for col in range(5, 7):                      # date columns
+        for r in range(2, ws.max_row):
+            ws.cell(r, col).number_format = 'DD-MM-YYYY'
+    for col in range(8, 17):                     # money columns
+        for r in range(2, ws.max_row + 1):
+            ws.cell(r, col).number_format = money_fmt
+
+    # ---------- Sheet 2: one row per line item ----------
+    wi = wb.create_sheet('Items')
+    wi.append(['Invoice No', 'Client', 'Date', 'Product', 'Description', 'SAC / HSN',
+               'Qty', 'Unit', 'Rate', 'GST %', 'GST', 'Amount'])
+    for inv in invs:
+        for r in inv.rows:
+            wi.append([inv.number, inv.client.organization_name, inv.date,
+                       r.get('product', ''), r.get('description', ''), r.get('hsn', ''),
+                       f(r['qty']), r.get('unit', ''), f(r['rate']), f(r['tax']),
+                       f(r['gst']), f(r['amount'])])
+    for r in range(2, wi.max_row + 1):
+        wi.cell(r, 3).number_format = 'DD-MM-YYYY'
+        for col in (9, 11, 12):
+            wi.cell(r, col).number_format = money_fmt
+
+    # ---------- shared styling ----------
+    for sheet in (ws, wi):
+        for cell in sheet[1]:
+            cell.fill, cell.font = head_fill, head_font
+            cell.alignment = Alignment(horizontal='center', vertical='center')
+        sheet.freeze_panes = 'A2'
+        for i, col in enumerate(sheet.columns, 1):
+            width = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+            sheet.column_dimensions[get_column_letter(i)].width = min(max(width + 3, 12), 45)
+
+    buf = BytesIO()
+    wb.save(buf)
+    resp = HttpResponse(
+        buf.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = f'attachment; filename="invoices_{date.today():%Y-%m-%d}.xlsx"'
+    return resp

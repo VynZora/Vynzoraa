@@ -25,7 +25,6 @@
   /* ===== top dark band ===== */
   .inv-top { background:var(--brand-dark); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:20px; padding:22px 42px; }
   .inv-logo { display:flex; align-items:center; flex-shrink:0; }
-  /* logo reduced: height 76px -> 44px, max-width 480px -> 260px, no negative offset */
   .inv-logo .logo-img { height:44px; width:auto; max-width:260px; object-fit:contain; display:block; margin-left:0; filter:brightness(0) invert(1); }
   .inv-contacts { display:flex; gap:22px; text-align:left; min-width:0; flex:0 1 auto; }
   .inv-contacts .c { min-width:0; }
@@ -59,6 +58,7 @@
   table.inv-items tbody td.l { text-align:left; padding-left:42px; }
   table.inv-items tbody td:last-child { padding-right:42px; text-align:right; font-weight:700; }
   .pn { font-weight:700; font-size:12.5px; color:var(--brand-dark); }
+  .pn .sac { font-weight:400; color:#6c757d; font-size:10px; }
   .pd { font-size:10px; color:#7b8794; margin-top:3px; line-height:1.5; white-space:pre-line; }
 
   /* ===== total due (left) + totals (right) ===== */
@@ -66,11 +66,12 @@
   .inv-due { padding-top:6px; }
   .inv-due .l { font-size:13px; color:var(--muted); }
   .inv-due .v { font-size:20px; font-weight:800; color:var(--brand-dark); margin-top:2px; }
-  .inv-due .bk { margin-top:12px; max-width:260px; }
+  .inv-due .bk { margin-top:12px; max-width:300px; }
   .inv-due .bk .br { display:flex; justify-content:space-between; gap:12px; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); color:var(--brand-dark); }
   .inv-due .bk .br .k { font-weight:600; }
   .inv-due .bk .br .v2 { font-weight:700; color:var(--ink); }
   .inv-due .bk .br.adv .v2 { color:#2e7d32; }
+  .inv-due .bk.bill { margin-top:6px; }
   .inv-totals .sl { display:flex; justify-content:space-between; padding:5px 4px 5px 40px; font-size:12px; color:var(--ink); }
   .inv-totals .sl .lab { font-weight:600; color:var(--brand-dark); }
   .inv-totals .sl.red .lab, .inv-totals .sl.red .val { color:var(--red); }
@@ -78,6 +79,11 @@
   .inv-totals .grand { display:flex; align-items:stretch; background:var(--brand-dark); color:#fff; margin-top:10px; border-radius:3px; overflow:hidden; }
   .inv-totals .grand .gl { flex:1; padding:13px 16px; font-size:14px; font-weight:800; letter-spacing:.6px; }
   .inv-totals .grand .gv { background:var(--brand-light); color:var(--brand-dark); padding:13px 18px 13px 30px; font-size:14px; font-weight:800; clip-path:polygon(16px 0, 100% 0, 100% 100%, 0 100%); }
+  /* amount in words, inside the Total Payable Amount section */
+  .inv-due .words { margin-top:14px; max-width:340px; padding:12px 16px 13px; background:var(--tint);
+                    border-left:4px solid var(--brand); border-radius:0 4px 4px 0; }
+  .inv-due .words .wl { font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .inv-due .words .wv { font-size:15px; font-weight:700; line-height:1.5; color:var(--brand-dark); }
   .inv-totals .sl.adv .val { color:#2e7d32; }
   .inv-totals .sl.bal { margin-top:6px; border-top:1px solid var(--line); padding-top:9px; }
   .inv-totals .sl.bal .lab, .inv-totals .sl.bal .val { color:var(--red); font-size:13px; }
@@ -85,20 +91,39 @@
   .inv-due .v.settled { color:#2e7d32; letter-spacing:.8px; }
   .inv-due .bk .br.extra .v2, .inv-totals .sl.extra .lab, .inv-totals .sl.extra .val { color:#e08a00; }
 
+    /* PAID stamp: green tilted stamp, slightly overlapping the Grand Total / Paid rows */
+  .paid-stamp { position:relative; z-index:2; display:flex; justify-content:center; align-items:center;
+                width:100%; max-width:300px; margin:-30px 0 18px; pointer-events:none; }
+  .paid-stamp .pt { display:inline-block; font-size:30px; font-weight:800; letter-spacing:5px; line-height:1;
+                    padding:8px 22px 8px 27px; color:#2e7d32; border:3px solid #2e7d32; border-radius:8px;
+                    box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 4px #2e7d32;
+                    transform:rotate(-12deg); opacity:.88; mix-blend-mode:multiply; text-transform:uppercase; }
+  /* Payment details: heading + rows, same size/look as Date / Place of Supply */
+  .pay-rows { margin-top:16px; max-width:300px; }
+  .pay-rows .pr-title { font-size:13px; font-weight:800; color:var(--brand-dark); margin-bottom:4px; }
+  .inv-due .pay-rows .mrow { display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:12px; padding:5px 0; border-bottom:1px solid var(--line); color:var(--brand-dark); }
+  .inv-due .pay-rows .mrow .k { font-size:12px; font-weight:700; white-space:nowrap; color:var(--brand-dark); margin:0; }
+  /* override the big ".inv-due .v" (20px) style so values match the Date row */
+  .inv-due .pay-rows .mrow .v { font-size:12px; font-weight:400; color:var(--ink); margin:0; text-align:right; word-break:break-word; }
+
   /* ===== terms + payment | signature ===== */
-  .inv-bottom { display:grid; grid-template-columns:1fr .9fr 1.3fr; gap:24px; margin-top:34px; align-items:end; }
-  .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr; gap:44px; }
+  .inv-bottom { display:grid; grid-template-columns:1.5fr .7fr 1fr; gap:24px; margin-top:60px; align-items:end; }
+  .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr; gap:60px; }
   .inv-bottom .hd { font-size:14px; font-weight:800; color:var(--brand-dark); margin-bottom:6px; }
   .inv-bottom .hd.big { font-size:15px; letter-spacing:1.2px; text-transform:uppercase; color:var(--brand); margin-top:20px; }
   .inv-bottom .txt { font-size:13px; color:#4a5560; line-height:1.7; white-space:pre-line; }
-  .inv-bottom .terms-ol { margin:0; padding-left:20px; white-space:normal; list-style:disc; }
+  /* numbered terms (1, 2, 3) */
+  .inv-bottom .terms-ol { margin:0; padding-left:20px; white-space:normal; list-style:decimal; }
   .inv-bottom .terms-ol li { margin-bottom:4px; padding-left:2px; }
-  /* seal: centre column, sits above the signature line level */
+  /* shift Terms block down only (seal & signature unaffected) */
+  .inv-bottom .inv-terms { position:relative; top:-20px; }
+  /* shift Seal + Signature columns up only (Terms unaffected) */
+  .inv-bottom .seal-col, .inv-bottom .inv-sign { position:relative; top:-40px; }
   .seal-col { position:relative; height:210px; }
-  .seal-col img { position:absolute; left:50%; bottom:var(--seal-bottom,-64px); transform:translateX(-50%); height:var(--seal-h,300px); width:auto; max-width:none; object-fit:contain; mix-blend-mode:multiply; pointer-events:none; }
+  .seal-col img { position:absolute; left:auto; right:var(--seal-right,-100px); bottom:var(--seal-bottom,-8px); transform:none; height:var(--seal-h,150px); width:auto; max-width:none; object-fit:contain; mix-blend-mode:multiply; pointer-events:none; }
   .inv-sign { text-align:center; }
-  .inv-sign .line { height:160px; display:flex; align-items:flex-end; justify-content:center; }
-  .inv-sign .line img { height:150px; width:auto; max-width:100%; object-fit:contain; mix-blend-mode:multiply; }
+  .inv-sign .line { height:100px; display:flex; align-items:flex-end; justify-content:center; }
+  .inv-sign .line img { height:90px; width:auto; max-width:100%; object-fit:contain; mix-blend-mode:multiply; }
   .inv-sign .nm { border-top:1px solid #8a99b3; padding-top:8px; font-size:12px; font-weight:800; color:var(--brand-dark); }
   .inv-sign .nm span { display:block; font-size:10.5px; font-weight:400; color:var(--muted); }
 
@@ -111,8 +136,11 @@
     .inv-contacts { flex-wrap:wrap; gap:16px; }
     .inv-contacts .c.addr .t { max-width:none; }
     .inv-mid, .inv-sum, .inv-bottom, .inv-bottom.no-seal { grid-template-columns:1fr; gap:16px; }
+    .inv-bottom { margin-top:40px; }
+    .inv-bottom .inv-terms { top:0; }
+    .inv-bottom .seal-col, .inv-bottom .inv-sign { top:0; }
     .seal-col { height:240px; }
-    .seal-col img { bottom:0; }
+    .seal-col img { left:50%; right:auto; bottom:0; transform:translateX(-50%); }
     .inv-titlebox, .inv-sheet h1.inv-title { text-align:left; }
     .inv-meta { margin-left:0; max-width:none; }
     .inv-sheet h1.inv-title { font-size:36px !important; }
@@ -121,7 +149,7 @@
     table.inv-items thead th.l, table.inv-items tbody td.l { padding-left:16px; }
     table.inv-items thead th:last-child, table.inv-items tbody td:last-child { padding-right:16px; }
     .inv-totals .sl { padding-left:4px; }
-    .inv-due .bk { max-width:none; }
+    .inv-due .bk, .pay-rows { max-width:none; }
   }
 
   /* print / PDF */
@@ -150,11 +178,15 @@
     table.inv-items thead th { padding:12px; }
     table.inv-items tbody tr td { padding:12px; }
     .inv-sum { margin-top:18px; grid-template-columns:1fr 1.15fr !important; }
-    .inv-bottom { margin-top:24px; grid-template-columns:1fr .9fr 1.3fr !important; gap:20px; }
-    .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr !important; gap:36px; }
+    .inv-bottom { margin-top:50px; grid-template-columns:1.5fr .7fr 1fr !important; gap:24px; }
+    .inv-bottom.no-seal { grid-template-columns:1.35fr 1fr !important; gap:54px; }
     .inv-bottom .hd.big { margin-top:14px; }
-    .inv-sign .line { height:150px; }
+    .inv-sign .line { height:100px; }
     .seal-col { height:200px; }
+        .paid-stamp { margin:-26px 0 12px; }
+    .paid-stamp .pt { font-size:26px; }
+    .pay-rows { margin-top:10px; }
+    .inv-due .pay-rows .mrow { padding:4px 0; }
     tr, .inv-sum, .inv-bottom { page-break-inside:avoid; }
   }
 </style>
@@ -179,7 +211,7 @@
       </div>
       <div class="inv-contacts">
         <div class="c web">
-          <div class="h">Web</div>
+          <div class="h">Online</div>
           <div class="t">{% if company.email %}{{ company.email }}{% endif %}{% if company.web or company.website %}
 {% if company.web %}{{ company.web }}{% else %}{{ company.website }}{% endif %}{% endif %}</div>
         </div>
@@ -223,6 +255,11 @@ GSTIN: 32AAKCV9168K1ZO</div>
           <span>{{ invoice.client.contact_number }}</span>
         </div>
         {% endif %}
+
+        <div class="ln">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+          <span>GST No: {{ invoice.client.tax_id|default:"Unregistered" }}</span>
+        </div>
       </div>
 
       <div class="inv-titlebox">
@@ -230,6 +267,12 @@ GSTIN: 32AAKCV9168K1ZO</div>
         <div class="no">No. {{ invoice.number }}</div>
         <div class="inv-meta">
           <div class="mrow"><span class="k">Date</span><span class="v">{{ invoice.date|date:"d F, Y" }}</span></div>
+
+          {# static: same on every invoice #}
+          <div class="mrow"><span class="k">Place of Supply</span><span class="v">Kerala (State Code: 32)</span></div>
+          
+
+          
 
           {% for m in invoice.meta_fields %}
             {% if m.label %}
@@ -247,30 +290,36 @@ GSTIN: 32AAKCV9168K1ZO</div>
     <div class="inv-tablebox">
       <table class="inv-items">
         <colgroup>
-          <col><col style="width:70px"><col style="width:100px"><col style="width:66px"><col style="width:90px"><col style="width:120px">
+          <col><col style="width:90px"><col style="width:70px"><col style="width:100px">{% if has_gst %}<col style="width:66px"><col style="width:90px">{% endif %}<col style="width:150px">
         </colgroup>
         <thead>
           <tr>
             <th class="l">Item Descriptions</th>
+            <th>SAC</th>
             <th>Qty</th>
-            <th>Unit Price</th>
+            <th>Rate</th>
+            {% if has_gst %}
             <th>GST %</th>
             <th>GST</th>
-            <th>Total</th>
+            {% endif %}
+            <th>Taxable Value</th>
           </tr>
         </thead>
         <tbody>
           {% for r in gst_rows %}
           <tr>
             <td class="l">
-              <div class="pn">{{ r.product }}{% if r.hsn %} <span style="font-weight:400;color:#6c757d;font-size:10px">(HSN {{ r.hsn }})</span>{% endif %}</div>
+              <div class="pn">{{ r.product }}</div>
               {% if r.description %}<div class="pd">{{ r.description }}</div>{% endif %}
               {% for x in r.custom %}<div class="pd">{{ x.label }}: {{ x.value }}</div>{% endfor %}
             </td>
+            <td>{{ r.hsn|default:"-" }}</td>
             <td>{{ r.qty|floatformat:"-2g" }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
             <td>₹{{ r.rate|floatformat:"2g" }}</td>
+            {% if has_gst %}
             <td>{{ r.tax|floatformat:"-2" }}%</td>
             <td>₹{{ r.gst|floatformat:"2g" }}</td>
+            {% endif %}
             <td>₹{{ r.amount|floatformat:"2g" }}</td>
           </tr>
           {% endfor %}
@@ -281,27 +330,73 @@ GSTIN: 32AAKCV9168K1ZO</div>
     <!-- Total due (left) + totals (right) -->
     <div class="inv-sum pad">
       <div class="inv-due">
-        {% if is_settled %}
-        <div class="l">Payment Status</div>
-        <div class="v settled">FULLY SETTLED</div>
-        {% else %}
-        <div class="l">Total Due</div>
-        <div class="v">INR: ₹{{ due|floatformat:"2g" }}</div>
+        {# when fully paid, the PAID stamp below replaces this heading #}
+        {% if not is_settled %}
+          {% if advance_only %}
+          <div class="l">Advance Amount Received</div>
+          <div class="v">INR: ₹{{ advance|floatformat:"2g" }}</div>
+          {% else %}
+          <div class="l">Total Payable Amount</div>
+          <div class="v">INR: ₹{{ due|floatformat:"2g" }}</div>
+          {% endif %}
         {% endif %}
+
+        {# amount in words, inside the Total Payable Amount section #}
+        <div class="words">
+          <div class="wl">{{ words_label }}</div>
+          <div class="wv">{{ amount_words }}</div>
+        </div>
 
         <!-- payment breakdown (only when something is received) -->
         {% if advance or paid %}
         <div class="bk">
           <div class="br"><span class="k">Grand Total</span><span class="v2">₹{{ grand_total|floatformat:"2g" }}</span></div>
           {% if advance %}
-          <div class="br adv"><span class="k">Amount Received</span><span class="v2">₹{{ advance|floatformat:"2g" }}</span></div>
+          <div class="br adv"><span class="k">Advance Amount Received</span><span class="v2">₹{{ advance|floatformat:"2g" }}</span></div>
           {% endif %}
           {% if paid %}
-          <div class="br adv"><span class="k">Paid</span><span class="v2">₹{{ paid|floatformat:"2g" }}</span></div>
+          <div class="br adv"><span class="k">Amount Received</span><span class="v2">₹{{ paid|floatformat:"2g" }}</span></div>
           {% endif %}
           {% if overpaid %}
           <div class="br extra"><span class="k">Excess Received</span><span class="v2">₹{{ overpaid|floatformat:"2g" }}</span></div>
           {% endif %}
+        </div>
+        {% endif %}
+
+        {# PAID stamp: tick above the word PAID, directly under the Paid row (only when fully settled) #}
+                {% if is_settled %}
+        <div class="paid-stamp">
+          <span class="pt">PAID</span>
+        </div>
+        {% endif %}
+
+        {# billing meta fields: shown under Amount Received (advance, paid, or neither) #}
+        {% if billing_meta %}
+        <div class="bk bill">
+          {% for m in billing_meta %}
+          <div class="br"><span class="k">{{ m.label }}</span><span class="v2">{{ m.value }}</span></div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {# payment details: heading + normal label / value rows (same size as Date row) #}
+        {% if advance and invoice.advance_mode or paid and invoice.paid_mode or invoice.payment_ref or invoice.extra_fields %}
+        <div class="pay-rows">
+
+          {% if advance and invoice.advance_mode %}
+          <div class="mrow"><span class="k">Payment Mode</span><span class="v">{{ invoice.get_advance_mode_display }}</span></div>
+          {% endif %}
+          {% if paid and invoice.paid_mode %}
+          <div class="mrow"><span class="k">Payment Mode</span><span class="v">{{ invoice.get_paid_mode_display }}</span></div>
+          {% endif %}
+          {% if invoice.payment_ref %}
+          <div class="mrow"><span class="k">Reference</span><span class="v">{{ invoice.payment_ref }}</span></div>
+          {% endif %}
+          {% for f in invoice.extra_fields %}
+            {% if f.label %}
+            <div class="mrow"><span class="k">{{ f.label }}</span><span class="v">{{ f.value }}</span></div>
+            {% endif %}
+          {% endfor %}
         </div>
         {% endif %}
       </div>
@@ -317,8 +412,9 @@ GSTIN: 32AAKCV9168K1ZO</div>
         {% if gst_total %}
         <div class="sl"><span class="lab">GST (combined)</span><span class="val">₹{{ gst_total|floatformat:"2g" }}</span></div>
         {% endif %}
+        {# other charges: label + percentage (e.g. SGST (9%)) when entered as % #}
         {% for c in charges %}
-        <div class="sl"><span class="lab">{{ c.label }}</span><span class="val">₹{{ c.amount|floatformat:"2g" }}</span></div>
+        <div class="sl"><span class="lab">{{ c.label }}{% if c.percent %} ({{ c.percent }}%){% endif %}</span><span class="val">₹{{ c.amount|floatformat:"2g" }}</span></div>
         {% endfor %}
         {% if shipping %}
         <div class="sl"><span class="lab">Shipping</span><span class="val">₹{{ shipping|floatformat:"2g" }}</span></div>
@@ -330,14 +426,13 @@ GSTIN: 32AAKCV9168K1ZO</div>
         <div class="grand"><span class="gl">GRAND TOTAL</span><span class="gv">₹{{ grand_total|floatformat:"2g" }}</span></div>
 
         {% if advance %}
-        <div class="sl adv"><span class="lab">Amount Received</span><span class="val">₹{{ advance|floatformat:"2g" }}</span></div>
+        <div class="sl adv"><span class="lab">Advance Amount Received</span><span class="val">₹{{ advance|floatformat:"2g" }}</span></div>
         {% endif %}
         {% if paid %}
         <div class="sl adv"><span class="lab">Paid</span><span class="val">₹{{ paid|floatformat:"2g" }}</span></div>
         {% endif %}
 
         {% if is_settled %}
-        <div class="sl bal zero"><span class="lab">Fully Settled</span><span class="val">₹0.00</span></div>
           {% if overpaid %}
           <div class="sl extra"><span class="lab">Excess Received</span><span class="val">₹{{ overpaid|floatformat:"2g" }}</span></div>
           {% endif %}
@@ -349,12 +444,14 @@ GSTIN: 32AAKCV9168K1ZO</div>
 
     <!-- Terms + payment method | signature -->
     <div class="inv-bottom pad{% if not invoice.seal and not company.seal %} no-seal{% endif %}">
-      <div>
+      <div class="inv-terms">
         <div class="hd">Terms &amp; Conditions:</div>
         {# static terms: edit the lines below to change them (not taken from the backend) #}
-        <ul class="txt terms-ol">
-        <li>Payments once made are non-refundable.</li>
-        </ul>
+        <ol class="txt terms-ol">
+          <li>Payments once made are non-refundable, subject to applicable law.</li>
+          <li>Please mention the invoice number while making payment.</li>
+          <li>This invoice is subject to applicable GST laws.</li>
+        </ol>
 
         {% if company.payment %}
           <div class="hd big">Payment Method</div>
@@ -367,7 +464,7 @@ GSTIN: 32AAKCV9168K1ZO</div>
         {% endif %}
       </div>
 
-      {# seal (optional): centre, between terms and director #}
+      {# seal (optional): sits over the start of the signature line #}
       {% if invoice.seal or company.seal %}
       <div class="seal-col">
         {% if invoice.seal %}<img src="{{ invoice.seal.url }}" alt="Seal">{% else %}<img src="{{ company.seal }}" alt="Seal">{% endif %}
@@ -378,7 +475,7 @@ GSTIN: 32AAKCV9168K1ZO</div>
         {# signature (optional) #}
         {% if invoice.signature or company.signature %}
         <div class="line">
-          {% if invoice.signature %}<img src="{{ invoice.signature.url }}" alt="Signature">{% else %}<img src="{{ company.signature }}" alt="Signature">{% endif %}
+          {% if invoice.signature or company.signature %}{% if invoice.signature %}<img src="{{ invoice.signature.url }}" alt="Signature">{% else %}<img src="{{ company.signature }}" alt="Signature">{% endif %}{% endif %}
         </div>
         {% endif %}
         <div class="nm">Muhammed Ashif<span>Director</span></div>

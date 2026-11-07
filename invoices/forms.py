@@ -1,5 +1,5 @@
 from django import forms
-from .models import Client, Invoice
+from .models import Client, Invoice, Service
 
 
 class ClientForm(forms.ModelForm):
@@ -16,6 +16,17 @@ class ClientForm(forms.ModelForm):
             'shipping_address': forms.Textarea(attrs={'rows': 3}),
             'tax_id': forms.TextInput(attrs={'placeholder': 'TAX ID'}),
             'business_details': forms.Textarea(attrs={'rows': 2}),
+        }
+
+
+class ServiceForm(forms.ModelForm):
+    class Meta:
+        model = Service
+        fields = ('name', 'sac_code', 'description')
+        widgets = {
+            'name': forms.TextInput(attrs={'placeholder': 'Service name'}),
+            'sac_code': forms.TextInput(attrs={'placeholder': 'e.g. 998314'}),
+            'description': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Default description'}),
         }
 
 

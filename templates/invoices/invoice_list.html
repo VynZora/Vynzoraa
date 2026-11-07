@@ -12,10 +12,12 @@
   .il .sec-head { background:var(--grad); color:#fff; padding:16px 24px; font-size:16px; font-weight:700;
                   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
   .il .sec-body { padding:20px 24px 24px; }
-  .il .btn { background:var(--grad); border:0; color:#fff; border-radius:10px; font-weight:600; }
+  .il .btn, .il-modal .btn { background:var(--grad); border:0; color:#fff; border-radius:10px; font-weight:600; }
   .il .btn.light { background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.5); }
-  .il .btn.dark { background:#fff; color:var(--brand-2); border:1px solid #e3def5; }
-  .il .btn:hover { filter:brightness(1.06); }
+  .il .btn.dark, .il-modal .btn.dark { background:#fff; color:var(--brand-2); border:1px solid #e3def5; }
+  .il .btn.danger, .il-modal .btn.danger { background:#dc2626; color:#fff; border:0; }
+  .il .btn.outline-danger, .il-modal .btn.outline-danger { background:#fff; color:#b91c1c; border:1px solid #fecaca; }
+  .il .btn:hover, .il-modal .btn:hover { filter:brightness(1.06); }
 
   /* ===== filters ===== */
   .il .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end;
@@ -30,6 +32,11 @@
   .il .filters .f-reset .btn { width:100%; padding:9px 14px; font-size:13px; }
   .il .count { font-size:12px; color:var(--muted); margin-bottom:10px; }
   @media (max-width:760px) { .il .filters .f-search { grid-column:1 / -1; } }
+
+  /* count + export button row */
+  .il .count-row { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .il .count-row .count { margin:0; }
+  .il .count-row .btn { padding:8px 16px; font-size:13px; display:inline-flex; align-items:center; gap:6px; }
 
   /* product dropdown */
   .il .pf-box { position:relative; }
@@ -49,21 +56,68 @@
   .il table.list th.right, .il table.list td.right { text-align:right; white-space:nowrap; }
   .il table.list td, .il table.list th { vertical-align:middle; }
   .il .num { font-weight:700; color:var(--brand-2); }
-  .il .acts { display:flex; gap:6px; flex-wrap:nowrap; align-items:center; }
-  .il .acts .btn { display:inline-flex; flex-direction:row; align-items:center; justify-content:center;
-                   gap:5px; white-space:nowrap; padding:7px 12px; font-size:12px; line-height:1.2; width:auto; height:auto; }
-  .il .acts .btn i { font-size:14px; line-height:1; margin:0; }
 
-  .badge-s { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
-  .badge-s.paid { background:#dcfce7; color:#15803d; }
-  .badge-s.partial { background:#fef3c7; color:#b45309; }
-  .badge-s.unpaid { background:#fee2e2; color:#b91c1c; }
+  /* ===== split action button: [ View | v ] ===== */
+  .il .split-act { display:inline-flex; border-radius:10px; box-shadow:0 3px 10px rgba(118,75,162,.25); }
+  .il .split-act .split-main,
+  .il .split-act .split-caret { background:var(--grad); color:#fff; border:0; font-weight:600; font-size:12px;
+                                display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:filter .15s ease; }
+  .il .split-act .split-main { gap:6px; padding:8px 14px; border-radius:10px 0 0 10px; }
+  .il .split-act .split-main i { font-size:15px; line-height:1; }
+  .il .split-act .split-caret { width:34px; padding:0; border-radius:0 10px 10px 0; border-left:1px solid rgba(255,255,255,.35); }
+  .il .split-act .split-caret::after { display:none; }
+  .il .split-act .split-caret i { font-size:18px; line-height:1; transition:transform .2s ease; }
+  .il .split-act .split-caret[aria-expanded="true"] i { transform:rotate(180deg); }
+  .il .split-act .split-main:hover,
+  .il .split-act .split-caret:hover { filter:brightness(1.1); }
+  .il .split-act .split-main:focus-visible,
+  .il .split-act .split-caret:focus-visible { outline:0; box-shadow:0 0 0 3px rgba(102,126,234,.35); }
 
-  /* modal */
+  /* ===== dropdown menu ===== */
+  .il .act-menu { border:1px solid #ece8f7; border-radius:14px; padding:8px; min-width:250px;
+                  box-shadow:0 16px 40px rgba(76,52,122,.18); }
+  .il .act-menu .menu-title { padding:6px 10px 8px; font-size:10.5px; font-weight:700; letter-spacing:.06em; color:var(--muted); text-transform:uppercase; }
+  .il .act-menu .menu-title b { color:var(--brand-2); letter-spacing:0; text-transform:none; font-size:12px; }
+  .il .act-menu .dropdown-item { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:10px; background:none; border:0; width:100%; text-align:left; color:var(--ink); transition:background .15s ease, transform .15s ease; }
+  .il .act-menu .dropdown-item:hover,
+  .il .act-menu .dropdown-item:focus { background:var(--soft); color:var(--ink); transform:translateX(2px); }
+  .il .act-menu .ic { width:34px; height:34px; border-radius:10px; flex:0 0 34px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .il .act-menu .ic-view { background:#e0e7ff; color:#4f46e5; }
+  .il .act-menu .ic-edit { background:#fef3c7; color:#b45309; }
+  .il .act-menu .ic-down { background:#dcfce7; color:#15803d; }
+  .il .act-menu .ic-dup  { background:#f3e8ff; color:#7e22ce; }
+  .il .act-menu .ic-cancel { background:#fee2e2; color:#b91c1c; }
+  .il .act-menu .tx { display:flex; flex-direction:column; line-height:1.25; }
+  .il .act-menu .tx b { font-size:13px; font-weight:600; }
+  .il .act-menu .tx small { font-size:11px; color:var(--muted); }
+  .il .act-menu .dropdown-item.danger-item .tx b { color:#b91c1c; }
+  .il .act-menu .dropdown-item.danger-item:hover { background:#fef2f2; }
+  .il .act-menu .dropdown-divider { margin:6px 4px; border-color:#f1f2f4; }
+
+  /* cancelled rows */
+  .il tr.inv-row.is-cancelled td { color:#9ca3af; background:#fafafa; }
+  .il tr.inv-row.is-cancelled td.num,
+  .il tr.inv-row.is-cancelled td.right { text-decoration:line-through; }
+  .il tr.inv-row.is-cancelled .split-act { box-shadow:none; }
+  .il tr.inv-row.is-cancelled .split-act .split-main,
+  .il tr.inv-row.is-cancelled .split-act .split-caret { background:#9ca3af; }
+
+  /* ===== status badges ===== */
+  .badge-s { display:inline-block; padding:4px 12px; border-radius:6px; font-size:11px; font-weight:700; white-space:nowrap; border:1px solid transparent; }
+  .badge-s.received    { background:#dcfce7; color:#15803d; border-color:#86efac; }
+  .badge-s.partial     { background:#fef3c7; color:#b45309; border-color:#fcd34d; }
+  .badge-s.notreceived { background:#f3f4f6; color:#4b5563; border-color:#d1d5db; }
+  .badge-s.cancelled   { background:#fee2e2; color:#b91c1c; border-color:#fca5a5; }
+
+  /* ===== modals ===== */
   .il-modal .modal-content { border:0; border-radius:16px; overflow:hidden; }
-  .il-modal .m-head { background:var(--grad); color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
+  .il-modal .m-head { flex:0 0 auto; background:var(--grad); color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; }
   .il-modal .m-head h5 { margin:0; font-size:17px; font-weight:700; }
-  .il-modal .m-body { padding:20px 24px; }
+  /* FIX: body scrolls, header and footer stay visible */
+  .il-modal .m-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:20px 24px; }
+  .il-modal .m-foot { flex:0 0 auto; padding:14px 24px; border-top:1px solid var(--line); background:#fff;
+                      display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+  .il-modal .m-foot .btn { padding:8px 14px; font-size:13px; display:inline-flex; align-items:center; gap:6px; }
   .il-modal .info-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px 20px; margin-bottom:18px; font-size:13px; color:var(--ink); }
   .il-modal .info-grid small { display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
   .il-modal .info-grid div { white-space:pre-line; }
@@ -71,14 +125,24 @@
   .il-modal table.items { width:100%; border-collapse:collapse; font-size:12.5px; }
   .il-modal table.items th { background:var(--soft); color:var(--brand-2); padding:9px 10px; text-align:left; font-size:12px; }
   .il-modal table.items td { padding:10px; border-bottom:1px solid #f1f2f4; vertical-align:top; }
-  .il-modal .r { text-align:right; }
+  /* FIX: numeric columns (header + cells) right-aligned, beats the th rule above */
+  .il-modal table.items th.r,
+  .il-modal table.items td.r { text-align:right; white-space:nowrap; }
   .il-modal .sub { font-size:11px; color:var(--muted); white-space:pre-line; }
   .il-modal .tot { margin-left:auto; max-width:340px; margin-top:14px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
   .il-modal .tot div { display:flex; justify-content:space-between; padding:8px 14px; font-size:13px; border-bottom:1px solid #f1f2f4; }
   .il-modal .tot .grand { background:var(--grad); color:#fff; font-weight:700; border-bottom:0; }
   .il-modal .tot .bal { background:var(--soft); color:var(--brand-2); font-weight:700; border-bottom:0; }
-  .il-modal .m-foot { padding:14px 24px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
-  @media (max-width:760px) { .il .sec-body { padding:14px; } }
+
+  /* cancel confirm modal */
+  .il-modal .c-icon { width:64px; height:64px; border-radius:50%; background:#fee2e2; color:#dc2626; display:flex; align-items:center; justify-content:center; font-size:32px; margin:0 auto 14px; }
+  .il-modal .c-body { padding:28px 28px 10px; text-align:center; }
+  .il-modal .c-body h5 { font-weight:700; color:var(--ink); margin-bottom:8px; }
+  .il-modal .c-body p { font-size:13px; color:var(--muted); margin:0; }
+  .il-modal .c-body .c-num { display:inline-block; margin:6px 0 10px; padding:4px 12px; background:var(--soft); color:var(--brand-2); border-radius:8px; font-weight:700; font-size:13px; }
+  .il-modal .c-foot { padding:18px 28px 26px; display:flex; justify-content:center; gap:10px; }
+  .il-modal .c-foot .btn { padding:9px 20px; font-size:13px; }
+  @media (max-width:760px) { .il .sec-body { padding:14px; } .il-modal .m-body { padding:16px; } .il-modal .m-foot { padding:12px 16px; } }
 </style>
 {% endblock %}
 
@@ -115,9 +179,10 @@
           <label for="fStatus">Status</label>
           <select id="fStatus">
             <option value="">All status</option>
-            <option value="paid">Paid</option>
-            <option value="partial">Partial</option>
-            <option value="unpaid">Unpaid</option>
+            <option value="received">Received</option>
+            <option value="partial">Partially Received</option>
+            <option value="notreceived">Not Received</option>
+            <option value="cancelled">Cancelled</option>
           </select>
         </div>
         <div>
@@ -133,7 +198,10 @@
         </div>
       </div>
 
-      <div class="count" id="fCount"></div>
+      <div class="count-row">
+        <div class="count" id="fCount"></div>
+        <button type="button" class="btn" id="fExport"><i class="mdi mdi-microsoft-excel"></i> Export to Excel</button>
+      </div>
 
       <div style="overflow-x:auto">
         <table class="list" id="invTable">
@@ -148,14 +216,15 @@
               <th class="right">Paid</th>
               <th class="right">Balance</th>
               <th>Status</th>
-              <th style="width:250px">Actions</th>
+              <th style="width:140px">Actions</th>
             </tr>
           </thead>
           <tbody>
             {% for inv in invoices %}
-            <tr class="inv-row"
+            <tr class="inv-row{% if inv.is_cancelled %} is-cancelled{% endif %}"
+                data-slug="{{ inv.slug }}"
                 data-client="{{ inv.client_id }}"
-                data-status="{% if inv.balance <= 0 %}paid{% elif inv.paid > 0 or inv.advance > 0 %}partial{% else %}unpaid{% endif %}"
+                data-status="{% if inv.is_cancelled %}cancelled{% elif inv.balance <= 0 %}received{% elif inv.paid > 0 or inv.advance > 0 %}partial{% else %}notreceived{% endif %}"
                 data-date="{{ inv.date|date:'Y-m-d' }}"
                 data-products="{% for it in inv.items %}{{ it.product }}||{% endfor %}"
                 data-text="{{ inv.number }} {{ inv.client.organization_name }} {{ inv.reference }}">
@@ -168,15 +237,59 @@
               <td class="right">₹ {{ inv.paid|floatformat:2 }}</td>
               <td class="right">₹ {{ inv.balance|floatformat:2 }}</td>
               <td>
-                {% if inv.balance <= 0 %}<span class="badge-s paid">Paid</span>
-                {% elif inv.paid > 0 or inv.advance > 0 %}<span class="badge-s partial">Partial</span>
-                {% else %}<span class="badge-s unpaid">Unpaid</span>{% endif %}
+                {% if inv.is_cancelled %}<span class="badge-s cancelled">Cancelled</span>
+                {% elif inv.balance <= 0 %}<span class="badge-s received">Received</span>
+                {% elif inv.paid > 0 or inv.advance > 0 %}<span class="badge-s partial">Partially Received</span>
+                {% else %}<span class="badge-s notreceived">Not Received</span>{% endif %}
               </td>
               <td>
-                <div class="acts">
-                  <button type="button" class="btn btn-sm view-inv" data-slug="{{ inv.slug }}"><i class="mdi mdi-eye"></i> View</button>
-                  <a class="btn btn-sm dark" target="_blank" rel="noopener" href="{% url 'invoices:invoice_detail' inv.slug %}?download=1"><i class="mdi mdi-download"></i> Download</a>
-                  <a class="btn btn-sm dark" href="{% url 'invoices:invoice_edit' inv.slug %}"><i class="mdi mdi-pencil"></i></a>
+                <div class="btn-group split-act">
+                  <button type="button" class="split-main view-inv" data-slug="{{ inv.slug }}" title="View invoice">
+                    <i class="mdi mdi-eye-outline"></i> View
+                  </button>
+                  <button type="button" class="split-caret act-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions" title="More actions">
+                    <i class="mdi mdi-chevron-down"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end act-menu">
+                    <li class="menu-title">Invoice <b>{{ inv.number }}</b></li>
+                    <li>
+                      <button type="button" class="dropdown-item view-inv" data-slug="{{ inv.slug }}">
+                        <span class="ic ic-view"><i class="mdi mdi-eye-outline"></i></span>
+                        <span class="tx"><b>View Invoice</b><small>See full details</small></span>
+                      </button>
+                    </li>
+                    {% if not inv.is_cancelled %}
+                    <li>
+                      <a class="dropdown-item" href="{% url 'invoices:invoice_edit' inv.slug %}">
+                        <span class="ic ic-edit"><i class="mdi mdi-pencil-outline"></i></span>
+                        <span class="tx"><b>Edit</b><small>Change items, dates or payments</small></span>
+                      </a>
+                    </li>
+                    {% endif %}
+                    <li>
+                      <a class="dropdown-item" target="_blank" rel="noopener" href="{% url 'invoices:invoice_detail' inv.slug %}?download=1">
+                        <span class="ic ic-down"><i class="mdi mdi-download-outline"></i></span>
+                        <span class="tx"><b>Download</b><small>Save or print as PDF</small></span>
+                      </a>
+                    </li>
+                    <li>
+                      <button type="button" class="dropdown-item dup-inv" data-url="{% url 'invoices:invoice_duplicate' inv.slug %}">
+                        <span class="ic ic-dup"><i class="mdi mdi-content-copy"></i></span>
+                        <span class="tx"><b>Create Duplicate</b><small>Copy with a new invoice number</small></span>
+                      </button>
+                    </li>
+                    {% if not inv.is_cancelled %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                      <button type="button" class="dropdown-item danger-item cancel-inv"
+                              data-url="{% url 'invoices:invoice_cancel' inv.slug %}"
+                              data-number="{{ inv.number }}">
+                        <span class="ic ic-cancel"><i class="mdi mdi-cancel"></i></span>
+                        <span class="tx"><b>Cancel Invoice</b><small>Mark as cancelled</small></span>
+                      </button>
+                    </li>
+                    {% endif %}
+                  </ul>
                 </div>
               </td>
             </tr>
@@ -193,6 +306,29 @@
   </div>
 </div>
 
+<!-- hidden forms used to POST cancel / duplicate / export -->
+<form id="cancelForm" method="post" style="display:none">{% csrf_token %}</form>
+<form id="dupForm" method="post" style="display:none">{% csrf_token %}</form>
+<form id="exportForm" method="post" action="{% url 'invoices:invoice_export' %}" style="display:none">{% csrf_token %}</form>
+
+<!-- ===== Cancel confirmation modal ===== -->
+<div class="modal fade il il-modal" id="cancelModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+    <div class="modal-content">
+      <div class="c-body">
+        <div class="c-icon"><i class="mdi mdi-cancel"></i></div>
+        <h5>Cancel this invoice?</h5>
+        <span class="c-num" id="cNumber"></span>
+        <p>It will be marked as <b>Cancelled</b> and will no longer count in the client's billed and balance totals. A cancelled invoice cannot be edited.</p>
+      </div>
+      <div class="c-foot">
+        <button type="button" class="btn dark" data-bs-dismiss="modal">Keep Invoice</button>
+        <button type="button" class="btn danger" id="cConfirm"><i class="mdi mdi-cancel"></i> Yes, Cancel Invoice</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== Full invoice details modal ===== -->
 <div class="modal fade il il-modal" id="invModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -203,6 +339,8 @@
       </div>
       <div class="m-body" id="mBody"></div>
       <div class="m-foot">
+        <button type="button" id="mCancel" class="btn outline-danger"><i class="mdi mdi-cancel"></i> Cancel Invoice</button>
+        <button type="button" id="mDup" class="btn dark"><i class="mdi mdi-content-copy"></i> Create Duplicate</button>
         <a id="mEdit" href="#" class="btn dark"><i class="mdi mdi-pencil"></i> Edit</a>
         <a id="mPage" href="#" class="btn dark"><i class="mdi mdi-open-in-new"></i> Open Invoice Page</a>
         <a id="mDownload" href="#" target="_blank" rel="noopener" class="btn"><i class="mdi mdi-download"></i> Download</a>
@@ -222,8 +360,50 @@ document.addEventListener('DOMContentLoaded', function () {
   const DATA = JSON.parse($('invData').textContent || '{}');
   const PRODUCTS = JSON.parse($('prodData').textContent || '[]');
   const modal = new bootstrap.Modal($('invModal'));
+  const cancelModal = new bootstrap.Modal($('cancelModal'));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // "0.00" / "0" / "" -> true
+  const isZero = v => !parseFloat(String(v == null ? '0' : v).replace(/,/g, ''));
+
+  // status text -> badge class
+  const BADGE = {
+    'Received': 'received',
+    'Partially Received': 'partial',
+    'Not Received': 'notreceived',
+    'Cancelled': 'cancelled'
+  };
+
+  /* ---------- Action menus (fixed position so the table scroll box never clips them) ---------- */
+  document.querySelectorAll('.act-toggle').forEach(el =>
+    new bootstrap.Dropdown(el, { popperConfig: { strategy: 'fixed' } }));
+
+  /* ---------- Cancel invoice (HTML modal) ---------- */
+  let cancelUrl = '';
+  function askCancel(url, number) {
+    cancelUrl = url;
+    $('cNumber').textContent = number;
+    cancelModal.show();
+  }
+  $('cConfirm').addEventListener('click', function () {
+    if (!cancelUrl) return;
+    this.disabled = true;
+    const f = $('cancelForm');
+    f.action = cancelUrl;
+    f.submit();
+  });
+  document.querySelectorAll('.cancel-inv').forEach(b =>
+    b.addEventListener('click', function () { askCancel(this.dataset.url, this.dataset.number); }));
+
+  /* ---------- Create duplicate ---------- */
+  function duplicate(url) {
+    const f = $('dupForm');
+    f.action = url;
+    f.submit();
+  }
+  document.querySelectorAll('.dup-inv').forEach(b =>
+    b.addEventListener('click', function () { duplicate(this.dataset.url); }));
 
   /* ---------- Invoice details modal ---------- */
   function show(slug) {
@@ -234,13 +414,27 @@ document.addEventListener('DOMContentLoaded', function () {
     $('mPage').href = i.detail_url;
     $('mDownload').href = i.detail_url + '?download=1';
 
+    const isCancelled = i.status === 'Cancelled';
+    $('mCancel').style.display = isCancelled ? 'none' : '';
+    $('mEdit').style.display = isCancelled ? 'none' : '';
+    $('mCancel').onclick = function () {
+      // close the details modal first, then open the confirm modal
+      $('invModal').addEventListener('hidden.bs.modal', function once() {
+        $('invModal').removeEventListener('hidden.bs.modal', once);
+        askCancel(i.cancel_url, i.number);
+      });
+      modal.hide();
+    };
+    $('mDup').onclick = function () { duplicate(i.duplicate_url); };
+
     const info = [
-      ['Invoice Number', i.number], ['Created Date', i.date], ['Due Date', i.due_date || '-'],
-      ['Reference', i.reference || '-'], ['Client', i.client_name], ['Contact', i.client_contact || '-'],
-      ['Bill To', i.client_address || '-'], ['Status', i.status]
+      ['Invoice Number', esc(i.number)], ['Created Date', esc(i.date)], ['Due Date', esc(i.due_date || '-')],
+      ['Reference', esc(i.reference || '-')], ['Client', esc(i.client_name)], ['Contact', esc(i.client_contact || '-')],
+      ['Bill To', esc(i.client_address || '-')],
+      ['Status', '<span class="badge-s ' + (BADGE[i.status] || 'notreceived') + '">' + esc(i.status) + '</span>']
     ];
     let html = '<div class="info-grid">' +
-      info.map(r => '<div><small>' + r[0] + '</small>' + esc(r[1]) + '</div>').join('') + '</div>';
+      info.map(r => '<div><small>' + r[0] + '</small>' + r[1] + '</div>').join('') + '</div>';
 
     if (i.head_note) html += '<h6>Head Note</h6><div class="sub">' + esc(i.head_note) + '</div>';
 
@@ -255,11 +449,12 @@ document.addEventListener('DOMContentLoaded', function () {
         '<td class="r">₹ ' + esc(r.amount) + '</td></tr>'
       ).join('') + '</tbody></table></div>';
 
+    // Total Tax row only when it has a value (SGST / CGST etc. are already listed above it)
     html += '<div class="tot">' +
       '<div><span>Sub Total</span><span>₹ ' + esc(i.subtotal) + '</span></div>' +
       '<div><span>Discount</span><span>- ₹ ' + esc(i.discount) + '</span></div>' +
       i.taxes.map(t => '<div><span>' + esc(t.name) + (t.percent ? ' (' + esc(t.percent) + '%)' : '') + '</span><span>₹ ' + esc(t.amount) + '</span></div>').join('') +
-      '<div><span>Total Tax</span><span>₹ ' + esc(i.tax_total) + '</span></div>' +
+      (isZero(i.tax_total) ? '' : '<div><span>Total Tax</span><span>₹ ' + esc(i.tax_total) + '</span></div>') +
       '<div><span>Shipping</span><span>₹ ' + esc(i.shipping) + '</span></div>' +
       '<div><span>Adjustment</span><span>₹ ' + esc(i.adjustment) + '</span></div>' +
       '<div class="grand"><span>Grand Total</span><span>₹ ' + esc(i.grand_total) + '</span></div>' +
@@ -270,6 +465,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (i.terms) html += '<h6>Terms &amp; Conditions</h6><div class="sub">' + esc(i.terms) + '</div>';
 
     $('mBody').innerHTML = html;
+    $('mBody').scrollTop = 0;
     modal.show();
   }
 
@@ -358,6 +554,20 @@ document.addEventListener('DOMContentLoaded', function () {
     fStatus.value = ''; fFrom.value = ''; fTo.value = '';
     pfList.style.display = 'none';
     applyFilters();
+  });
+
+  /* ---------- Export the filtered invoices to Excel ---------- */
+  $('fExport').addEventListener('click', function () {
+    const visible = rows.filter(tr => tr.style.display !== 'none');
+    if (!visible.length) { $('fCount').textContent = 'No invoices to export.'; return; }
+    const form = $('exportForm');
+    form.querySelectorAll('input[name=slugs]').forEach(i => i.remove());
+    visible.forEach(tr => {
+      const inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = 'slugs'; inp.value = tr.dataset.slug;
+      form.appendChild(inp);
+    });
+    form.submit();
   });
 
   applyFilters();
