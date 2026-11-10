@@ -1,8 +1,11 @@
+import re
 from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from html import unescape
 
+import nh3  # pip install nh3
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
@@ -10,6 +13,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.html import strip_tags
 from django.views.decorators.http import require_POST
 from io import BytesIO
 from django.http import HttpResponse
@@ -77,6 +81,31 @@ def norm_product(name):
     return ''.join((name or '').lower().split())
 
 
+# ---------- Rich text (item descriptions written in the editor) ----------
+ALLOWED_TAGS = {'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'a', 'blockquote'}
+
+
+def clean_html(value):
+    """Keep only simple formatting (bold, italic, lists, links).
+    Anything else (scripts, styles, event handlers) is removed, so the result
+    is safe to print on the invoice with |safe."""
+    value = (value or '').strip()
+    if not value:
+        return ''
+    return nh3.clean(
+        value,
+        tags=ALLOWED_TAGS,
+        attributes={'a': {'href'}},
+        url_schemes={'http', 'https', 'mailto', 'tel'},
+    ).strip()
+
+
+def plain_text(value):
+    """HTML description -> plain text (used for the list pages and the Excel export)."""
+    text = re.sub(r'</(p|li|blockquote)>|<br\s*/?>', '\n', value or '', flags=re.I)
+    return unescape(strip_tags(text)).strip()
+
+
 def clean_mode(value, amount):  # NEW
     """Keep a payment mode only if it is a valid choice AND money was actually received."""
     valid = {code for code, _ in PAYMENT_MODES}
@@ -110,7 +139,7 @@ def invoice_payload(inv, client):
         'due_date': inv.due_date.strftime('%d-%m-%Y') if inv.due_date else '',
         'items': [{
             'product': r.get('product', ''),
-            'description': r.get('description', ''),
+            'description': plain_text(r.get('description', '')),   # editor HTML -> plain text for the lists
             'unit': r.get('unit', ''),
             'hsn': r.get('hsn', ''),
             'qty': plain(r['qty']),
@@ -267,18 +296,29 @@ def _at(lst, i):
 
 
 def text_to_custom(text):
-    """'Size: XL; Color: Red'  ->  [{'label': 'Size', 'value': 'XL'}, ...]"""
+    """'Size: XL; Color: Red'  ->  [{'label': 'Size', 'value': 'XL'}, ...]
+    A part typed without a colon (e.g. 'Gold plan') is kept too, as a value with no label."""
     out = []
     for part in (text or '').split(';'):
+        part = part.strip()
+        if not part:
+            continue
         if ':' in part:
             label, value = part.split(':', 1)
-            if label.strip():
+            if label.strip() or value.strip():
                 out.append({'label': label.strip(), 'value': value.strip()})
+        else:
+            out.append({'label': '', 'value': part})
     return out
 
 
 def custom_to_text(custom):
-    return '; '.join(f"{c.get('label', '')}: {c.get('value', '')}" for c in custom or [])
+    """Back to the text shown in the form box (no ': ' when there is no label)."""
+    parts = []
+    for c in custom or []:
+        label, value = c.get('label', ''), c.get('value', '')
+        parts.append(f'{label}: {value}' if label else value)
+    return '; '.join(parts)
 
 
 def parse_items(post):
@@ -293,7 +333,7 @@ def parse_items(post):
             continue
         items.append({
             'product': _at(products, i),
-            'description': _at(descs, i),
+            'description': clean_html(_at(descs, i)),   # rich text from the editor, cleaned
             'unit': _at(units, i),
             'hsn': _at(hsns, i),
             'qty': _at(qtys, i) or '0',
@@ -601,6 +641,8 @@ def invoice_detail(request, slug):
     invoice = get_object_or_404(Invoice.objects.select_related('client'), slug=slug, owner=request.user)
     rows = invoice.rows
     has_gst = any(r['tax'] > 0 for r in rows)
+    # description printed on the invoice: cleaned HTML (old plain-text descriptions still work)
+    gst_rows = [{**r, 'desc_html': clean_html(r.get('description', ''))} for r in rows]
     gst_total = invoice.tax_amount
     show_gst = gst_total != 0
     # add the typed percentage (e.g. 9) to each charge so the page can show "SGST (9%)"
@@ -641,7 +683,7 @@ def invoice_detail(request, slug):
     return render(request, 'invoices/invoice_detail.html', {
         'invoice': invoice,
         'company': COMPANY,
-        'gst_rows': rows,
+        'gst_rows': gst_rows,
         'gst_total': gst_total,
         'has_gst': has_gst,
         'show_gst': show_gst,
@@ -795,7 +837,7 @@ def invoice_export(request):
     for inv in invs:
         for r in inv.rows:
             wi.append([inv.number, inv.client.organization_name, inv.date,
-                       r.get('product', ''), r.get('description', ''), r.get('hsn', ''),
+                       r.get('product', ''), plain_text(r.get('description', '')), r.get('hsn', ''),
                        f(r['qty']), r.get('unit', ''), f(r['rate']), f(r['tax']),
                        f(r['gst']), f(r['amount'])])
     for r in range(2, wi.max_row + 1):

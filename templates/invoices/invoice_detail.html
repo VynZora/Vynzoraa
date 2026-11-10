@@ -47,6 +47,12 @@
   .inv-meta .mrow .k { font-weight:700; white-space:nowrap; }
   .inv-meta .mrow .v { color:var(--ink); text-align:right; word-break:break-word; }
 
+  /* ===== head note (between client/date section and the items table) ===== */
+  .inv-headnote { margin-top:22px; padding:10px 14px; font-size:13px; font-weight:600; line-height:1.6;
+                  color:var(--brand-dark); background:var(--tint); border-left:4px solid var(--brand);
+                  border-radius:0 4px 4px 0; white-space:pre-line; word-break:break-word; }
+  .inv-headnote + .inv-tablebox { margin-top:18px; }
+
   /* ===== items table ===== */
   .inv-tablebox { margin-top:30px; }
   table.inv-items { width:100%; border-collapse:collapse; }
@@ -60,6 +66,13 @@
   .pn { font-weight:700; font-size:12.5px; color:var(--brand-dark); }
   .pn .sac { font-weight:400; color:#6c757d; font-size:10px; }
   .pd { font-size:10px; color:#7b8794; margin-top:3px; line-height:1.5; white-space:pre-line; }
+  /* description written in the rich text editor (bold, italic, links, lists) */
+  .pd p { margin:0 0 2px; }
+  .pd p:last-child { margin-bottom:0; }
+  .pd ul, .pd ol { margin:2px 0 2px 16px; padding:0; }
+  .pd li { margin:0; padding:0; }
+  .pd strong, .pd b { color:#4a5560; font-weight:700; }
+  .pd a { color:var(--brand); text-decoration:underline; }
 
   /* ===== total due (left) + totals (right) ===== */
   .inv-sum { display:grid; grid-template-columns:1fr 1.15fr; gap:30px; margin-top:26px; align-items:start; }
@@ -174,6 +187,8 @@
     .inv-mid { margin-top:24px; grid-template-columns:1.1fr 1fr !important; }
     .inv-sheet h1.inv-title { font-size:44px !important; }
     .inv-meta .mrow { padding:4px 0; }
+    .inv-headnote { margin-top:16px; padding:8px 12px; }
+    .inv-headnote + .inv-tablebox { margin-top:14px; }
     .inv-tablebox { margin-top:22px; }
     table.inv-items thead th { padding:12px; }
     table.inv-items tbody tr td { padding:12px; }
@@ -286,6 +301,13 @@ GSTIN: 32AAKCV9168K1ZO</div>
       </div>
     </div>
 
+    <!-- Head note (only when one was added on the invoice form) -->
+    {% if invoice.head_note %}
+    <div class="pad">
+      <div class="inv-headnote">{{ invoice.head_note }}</div>
+    </div>
+    {% endif %}
+
     <!-- Items table -->
     <div class="inv-tablebox">
       <table class="inv-items">
@@ -310,8 +332,10 @@ GSTIN: 32AAKCV9168K1ZO</div>
           <tr>
             <td class="l">
               <div class="pn">{{ r.product }}</div>
-              {% if r.description %}<div class="pd">{{ r.description }}</div>{% endif %}
-              {% for x in r.custom %}<div class="pd">{{ x.label }}: {{ x.value }}</div>{% endfor %}
+              {# description is cleaned in the view (only bold, italic, links, lists), so |safe is OK here #}
+              {% if r.desc_html %}<div class="pd">{{ r.desc_html|safe }}</div>{% endif %}
+              {# item custom fields (typed in the form as  Label: value; Label: value) #}
+              {% for x in r.custom %}{% if x.label or x.value %}<div class="pd">{% if x.label %}<b>{{ x.label }}:</b> {% endif %}{{ x.value }}</div>{% endif %}{% endfor %}
             </td>
             <td>{{ r.hsn|default:"-" }}</td>
             <td>{{ r.qty|floatformat:"-2g" }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
