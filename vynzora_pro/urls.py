@@ -15,13 +15,21 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+
 from django.contrib import admin
-from django.urls import path, include
-from django.conf import settings
-from django.conf.urls.static import static
+from django.urls import path, include, re_path
 from django.contrib.sitemaps.views import sitemap
-from django.http import HttpResponse
-from vynzora_app.sitemap import StaticViewSitemap, BlogSitemap, CategorySitemap, WebsiteSitemap
+from django.views.generic import TemplateView
+from django.views.static import serve
+from django.http import HttpResponse, JsonResponse
+from django.conf import settings
+
+from vynzora_app.sitemap import (
+    StaticViewSitemap,
+    BlogSitemap,
+    CategorySitemap,
+    WebsiteSitemap,
+)
 
 sitemaps = {
     'static': StaticViewSitemap,
@@ -30,30 +38,55 @@ sitemaps = {
     'websites': WebsiteSitemap,
 }
 
+
+def health_check(request):
+    return JsonResponse({'status': 'ok'})
+
+
 def robots_txt(request):
     content = """
-    User-agent: *
-    Disallow: /admin/
-    Disallow: /secret/
-    Disallow: /private/
-    Allow: /static/
-    Sitemap: https://vynzora.com/sitemap.xml
-    """
+User-agent: *
+Disallow: /admin/
+Disallow: /secret/
+Disallow: /private/
+Allow: /static/
+Sitemap: https://vynzora.com/sitemap.xml
+"""
     return HttpResponse(content.strip(), content_type="text/plain")
 
-urlpatterns = [
-    path("ckeditor/", include("ckeditor_uploader.urls")),
 
+urlpatterns = [
+    # CKEditor
+    path('ckeditor/', include('ckeditor_uploader.urls')),
+
+    # Admin
     path('admin/', admin.site.urls),
+
+    # Main website
     path('', include('invoices.urls')),
     path('', include('vynzora_app.urls')),
-    path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="django.contrib.sitemaps.views.sitemap"),
-    path("robots.txt", robots_txt),  # Added this line for serving robots.txt
-]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # Health check for Render
+    path('health/', health_check, name='health_check'),
+
+    # Sitemap
+    path(
+        'sitemap.xml',
+        sitemap,
+        {'sitemaps': sitemaps},
+        name='django.contrib.sitemaps.views.sitemap'
+    ),
+
+    # Robots.txt
+    path('robots.txt', robots_txt, name='robots'),
+
+    # Media files
+    re_path(
+        r'^media/(?P<path>.*)$',
+        serve,
+        {'document_root': settings.MEDIA_ROOT}
+    ),
+]
 
 handler404 = 'vynzora_app.views.page_404'
 handler500 = 'vynzora_app.views.page_500'
-
