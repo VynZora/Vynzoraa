@@ -58,3 +58,6 @@ htmlcov/
 # Misc
 *.swp
 *.swo
+
+# Backup files
+*.backup*

@@ -96,6 +96,24 @@
 /*----------------------------------------*/
 /*  1.1 Theme Default
 /*----------------------------------------*/
+.al-faq-remeber label::before,
+.al-footer-archi-check label:before {
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.al-faq-remeber input:checked + label::before,
+.al-footer-archi-check input:checked + label:before {
+  content: "✓";
+  color: #fff;
+  background: #0066f5;
+  border-color: #0066f5;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+}
+
 @import url('https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800&family=Kanit:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Space+Grotesk:wght@300..700&family=Teko:wght@300..700&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Sora:wght@100..800&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet');
 
 a,
@@ -141,21 +159,9 @@ li,
   height: 100%;
 }
 
-@font-face {
-  font-family: "Morganite-Bold";
-  src: url("../fonts/Morganite-ExtraBold.woff2") format("woff2"), url("../fonts/Morganite-ExtraBold.woff") format("woff"), url("../fonts/Morganite-ExtraBold.ttf") format("truetype");
-  font-weight: 800;
-  font-display: swap;
-  font-style: normal;
-}
 
-@font-face {
-  font-family: "Morganite-SemiBold";
-  src: url("../fonts/Morganite-SemiBold.woff2") format("woff2"), url("../fonts/Morganite-SemiBold.woff") format("woff"), url("../fonts/Morganite-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-  font-display: swap;
-  font-style: normal;
-}
+
+
 
 :root {
   /**
@@ -173,8 +179,8 @@ li,
   --tp-ff-playfair: 'Playfair Display', serif;
   --tp-ff-jakarta: 'Plus Jakarta Sans', sans-serif;
   --tp-ff-familjen: 'Familjen Grotesk', sans-serif;
-  --tp-ff-morganite-bold: 'Morganite-Bold', sans-serif;
-  --tp-ff-morganite-semibold: 'Morganite-SemiBold', sans-serif;
+  --tp-ff-morganite-bold: Arial, sans-serif;
+  --tp-ff-morganite-semibold: Arial, sans-serif;
   --tp-ff-fontawesome: "Font Awesome 6 Pro";
   /**
   @color declaration
@@ -5527,7 +5533,7 @@ only screen and (min-width: 768px) and (max-width: 991px) {
 }
 
 .body-overlay:hover {
-  cursor: url(../img/cross-icon/cross-out.png), pointer;
+  cursor: pointer;
 }
 
 .tp-offcanvas {
@@ -13063,7 +13069,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
   height: 100vh;
   background-repeat: repeat;
   background-position: top left;
-  background-image: url(../img/body/noise.png);
+  background-image: none;
 }
 
 .tp-hero-md-spacing {
@@ -28042,7 +28048,7 @@ only screen and (min-width: 768px) and (max-width: 991px) {
 
 .tp-login-remeber label::before {
   position: absolute;
-  content: url("../img/login/check.svg");
+  content: "";
   top: 4px;
   left: 0;
   width: 18px;
@@ -29670,7 +29676,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .tp-product-details-msg ul li::after {
   position: absolute;
-  content: url("../img/product/icon/product-icon.svg");
+  content: "";
   top: 4px;
   left: 0;
   width: 18px;
@@ -30252,7 +30258,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .tp-product-details-review-remeber label::before {
   position: absolute;
-  content: url("../img/product/icon/check.svg");
+  content: "";
   top: 4px;
   left: 0;
   width: 18px;
@@ -30686,7 +30692,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .tp-checkout-option label::before {
   position: absolute;
-  content: url("../img/login/check.svg");
+  content: "";
   top: 4px;
   left: 0;
   width: 18px;
@@ -30984,7 +30990,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .tp-return-customer-remeber label::before {
   position: absolute;
-  content: url("../img/login/check.svg");
+  content: "";
   top: 4px;
   left: 0;
   width: 18px;
@@ -31020,7 +31026,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .tp-return-customer-forgot a::after {
   position: absolute;
-  content: url("../img/login/check.svg");
+  content: "";
   left: auto;
   right: 0;
   bottom: 4px;
@@ -36395,7 +36401,7 @@ only screen and (min-width: 768px) and (max-width: 991px) {
 
 .al-faq-remeber label::before {
   position: absolute;
-  content: url(../img/login/check.svg);
+  content: "";
   top: -1px;
   left: 0;
   width: 16px;
@@ -37357,7 +37363,7 @@ only screen and (min-width: 576px) and (max-width: 767px),
 
 .al-footer-archi-check label:before {
   position: absolute;
-  content: url(../../assets/img/login/check.svg);
+  content: "";
   top: 3px;
   left: 0;
   width: 15px;
@@ -40169,4 +40175,3 @@ only screen and (min-width: 576px) and (max-width: 767px) {
   color: var(--tp-common-white);
 }
 
-/*# sourceMappingURL=main.css.map */
