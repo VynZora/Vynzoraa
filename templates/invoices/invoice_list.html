@@ -134,12 +134,16 @@
   .il-modal .tot .grand { background:var(--grad); color:#fff; font-weight:700; border-bottom:0; }
   .il-modal .tot .bal { background:var(--soft); color:var(--brand-2); font-weight:700; border-bottom:0; }
 
-  /* cancel confirm modal */
+  /* cancel / duplicate confirm modals */
   .il-modal .c-icon { width:64px; height:64px; border-radius:50%; background:#fee2e2; color:#dc2626; display:flex; align-items:center; justify-content:center; font-size:32px; margin:0 auto 14px; }
+  .il-modal .c-icon.dup { background:#f3e8ff; color:#7e22ce; }
   .il-modal .c-body { padding:28px 28px 10px; text-align:center; }
   .il-modal .c-body h5 { font-weight:700; color:var(--ink); margin-bottom:8px; }
   .il-modal .c-body p { font-size:13px; color:var(--muted); margin:0; }
   .il-modal .c-body .c-num { display:inline-block; margin:6px 0 10px; padding:4px 12px; background:var(--soft); color:var(--brand-2); border-radius:8px; font-weight:700; font-size:13px; }
+  .il-modal .c-body .dup-month { margin-top:14px; text-align:center; max-width:220px; margin-left:auto; margin-right:auto;
+                                 border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:14px; width:100%; color:var(--ink); }
+  .il-modal .c-body .dup-month:focus { outline:0; border-color:var(--brand); box-shadow:0 0 0 3px rgba(102,126,234,.18); }
   .il-modal .c-foot { padding:18px 28px 26px; display:flex; justify-content:center; gap:10px; }
   .il-modal .c-foot .btn { padding:9px 20px; font-size:13px; }
   @media (max-width:760px) { .il .sec-body { padding:14px; } .il-modal .m-body { padding:16px; } .il-modal .m-foot { padding:12px 16px; } }
@@ -232,10 +236,11 @@
               <td>{{ inv.client.organization_name }}</td>
               <td>{{ inv.date|date:"d-m-Y" }}</td>
               <td>{{ inv.due_date|date:"d-m-Y"|default:"-" }}</td>
-              <td class="right">₹ {{ inv.grand_total|floatformat:2 }}</td>
+              {# total_disp / balance_disp are the rounded amounts set in views.invoice_list #}
+              <td class="right">₹ {% if inv.total_disp is not None %}{{ inv.total_disp|floatformat:2 }}{% else %}{{ inv.grand_total|floatformat:2 }}{% endif %}</td>
               <td class="right">₹ {{ inv.advance|floatformat:2 }}</td>
               <td class="right">₹ {{ inv.paid|floatformat:2 }}</td>
-              <td class="right">₹ {{ inv.balance|floatformat:2 }}</td>
+              <td class="right">₹ {% if inv.balance_disp is not None %}{{ inv.balance_disp|floatformat:2 }}{% else %}{{ inv.balance|floatformat:2 }}{% endif %}</td>
               <td>
                 {% if inv.is_cancelled %}<span class="badge-s cancelled">Cancelled</span>
                 {% elif inv.balance <= 0 %}<span class="badge-s received">Received</span>
@@ -273,9 +278,9 @@
                       </a>
                     </li>
                     <li>
-                      <button type="button" class="dropdown-item dup-inv" data-url="{% url 'invoices:invoice_duplicate' inv.slug %}">
+                      <button type="button" class="dropdown-item dup-inv" data-url="{% url 'invoices:invoice_duplicate' inv.slug %}" data-number="{{ inv.number }}">
                         <span class="ic ic-dup"><i class="mdi mdi-content-copy"></i></span>
-                        <span class="tx"><b>Create Duplicate</b><small>Copy with a new invoice number</small></span>
+                        <span class="tx"><b>Create Duplicate</b><small>Pick a month for the new invoice</small></span>
                       </button>
                     </li>
                     {% if not inv.is_cancelled %}
@@ -308,8 +313,27 @@
 
 <!-- hidden forms used to POST cancel / duplicate / export -->
 <form id="cancelForm" method="post" style="display:none">{% csrf_token %}</form>
-<form id="dupForm" method="post" style="display:none">{% csrf_token %}</form>
+<form id="dupForm" method="post" style="display:none">{% csrf_token %}<input type="hidden" name="month" id="dupMonthInput"></form>
 <form id="exportForm" method="post" action="{% url 'invoices:invoice_export' %}" style="display:none">{% csrf_token %}</form>
+
+<!-- ===== Duplicate: select month ===== -->
+<div class="modal fade il il-modal" id="dupModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
+    <div class="modal-content">
+      <div class="c-body">
+        <div class="c-icon dup"><i class="mdi mdi-content-copy"></i></div>
+        <h5>Create Duplicate</h5>
+        <span class="c-num" id="dNumber"></span>
+        <p>Select the month for the new invoice. The invoice number is generated from this month.</p>
+        <input type="month" id="dupMonth" class="dup-month">
+      </div>
+      <div class="c-foot">
+        <button type="button" class="btn dark" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn" id="dupConfirm"><i class="mdi mdi-content-copy"></i> Create Duplicate</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ===== Cancel confirmation modal ===== -->
 <div class="modal fade il il-modal" id="cancelModal" tabindex="-1" aria-hidden="true">
@@ -361,6 +385,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const PRODUCTS = JSON.parse($('prodData').textContent || '[]');
   const modal = new bootstrap.Modal($('invModal'));
   const cancelModal = new bootstrap.Modal($('cancelModal'));
+  const dupModal = new bootstrap.Modal($('dupModal'));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -396,14 +421,26 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('.cancel-inv').forEach(b =>
     b.addEventListener('click', function () { askCancel(this.dataset.url, this.dataset.number); }));
 
-  /* ---------- Create duplicate ---------- */
-  function duplicate(url) {
-    const f = $('dupForm');
-    f.action = url;
-    f.submit();
+  /* ---------- Create duplicate (asks for the month first) ---------- */
+  let dupUrl = '';
+  function duplicate(url, number) {
+    dupUrl = url;
+    $('dNumber').textContent = number || '';
+    const n = new Date();
+    $('dupMonth').value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0');
+    $('dupConfirm').disabled = false;
+    dupModal.show();
   }
+  $('dupConfirm').addEventListener('click', function () {
+    if (!dupUrl || !$('dupMonth').value) return;
+    this.disabled = true;
+    $('dupMonthInput').value = $('dupMonth').value;   // "YYYY-MM"
+    const f = $('dupForm');
+    f.action = dupUrl;
+    f.submit();
+  });
   document.querySelectorAll('.dup-inv').forEach(b =>
-    b.addEventListener('click', function () { duplicate(this.dataset.url); }));
+    b.addEventListener('click', function () { duplicate(this.dataset.url, this.dataset.number); }));
 
   /* ---------- Invoice details modal ---------- */
   function show(slug) {
@@ -425,7 +462,14 @@ document.addEventListener('DOMContentLoaded', function () {
       });
       modal.hide();
     };
-    $('mDup').onclick = function () { duplicate(i.duplicate_url); };
+    $('mDup').onclick = function () {
+      // close the details modal first, then open the month popup
+      $('invModal').addEventListener('hidden.bs.modal', function once() {
+        $('invModal').removeEventListener('hidden.bs.modal', once);
+        duplicate(i.duplicate_url, i.number);
+      });
+      modal.hide();
+    };
 
     const info = [
       ['Invoice Number', esc(i.number)], ['Created Date', esc(i.date)], ['Due Date', esc(i.due_date || '-')],

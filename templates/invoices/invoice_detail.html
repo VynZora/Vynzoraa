@@ -446,7 +446,9 @@ GSTIN: 32AAKCV9168K1ZO</div>
         {% if adjustment %}
         <div class="sl"><span class="lab">Adjustment</span><span class="val">{% if adjustment < 0 %}- ₹{{ adjustment|cut:"-"|floatformat:"2g" }}{% else %}₹{{ adjustment|floatformat:"2g" }}{% endif %}</span></div>
         {% endif %}
-
+        {% if round_off %}
+        <div class="sl"><span class="lab">Round Off</span><span class="val">{% if round_off < 0 %}- ₹{{ round_off|cut:"-"|floatformat:"2g" }}{% else %}₹{{ round_off|floatformat:"2g" }}{% endif %}</span></div>
+        {% endif %}
         <div class="grand"><span class="gl">GRAND TOTAL</span><span class="gv">₹{{ grand_total|floatformat:"2g" }}</span></div>
 
         {% if advance %}

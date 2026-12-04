@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from html import unescape
-
+import calendar
 import nh3  # pip install nh3
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -22,7 +22,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from .forms import ClientForm, InvoiceForm, ServiceForm
 from .models import Client, Invoice, InvoiceSettings, Service, PAYMENT_MODES  # CHANGED
-
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 INVOICE_GROUP = 'Invoice Admin'
 
 # ---- Your company details, shown as "Supplier" and the logo on every invoice ----
@@ -70,6 +70,9 @@ def form_error_list(form):
 def money(value):
     return f'{value:,.2f}'
 
+def round_total(value):
+    """11999.99 -> 12000 (nearest rupee)."""
+    return Decimal(value).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
 
 def plain(value):
     """Decimal -> '10' / '2.5' (no exponent, no trailing zeros)."""
@@ -116,7 +119,8 @@ def invoice_status(inv):
     """One place that decides the status label shown everywhere."""
     if inv.is_cancelled:
         return 'Cancelled'
-    if inv.balance <= 0:
+    balance = round_total(inv.grand_total) - (inv.paid + inv.advance)
+    if balance <= 0:
         return 'Received'
     if inv.paid + inv.advance > 0:
         return 'Partially Received'
@@ -152,10 +156,10 @@ def invoice_payload(inv, client):
         'taxable': money(inv.subtotal - inv.discount_amount),
         'taxes': taxes,
         'tax_total': money(inv.tax_amount),
-        'grand_total': money(inv.grand_total),
+        'grand_total': money(round_total(inv.grand_total)),
         'advance': money(inv.advance),
         'paid': money(inv.paid),
-        'balance': money(inv.balance),
+        'balance': money(round_total(inv.grand_total) - inv.advance - inv.paid),
         'advance_mode': inv.get_advance_mode_display(),   # NEW ('' when not set)
         'paid_mode': inv.get_paid_mode_display(),         # NEW
         'payment_ref': inv.payment_ref,                   # NEW
@@ -565,7 +569,7 @@ def invoice_form(request, slug=None):
                     'ok': True,
                     'number': inv.number,
                     'client': inv.client.organization_name,
-                    'grand_total': f'{inv.grand_total:,.2f}',
+                    'grand_total': f'{round_total(inv.grand_total):,.2f}',
                     'detail_url': detail_url,
                     'download_url': f'{detail_url}?download=1',
                 })
@@ -663,7 +667,9 @@ def invoice_detail(request, slug):
 
     advance = invoice.advance or Decimal('0')
     paid = invoice.paid or Decimal('0')
-    grand_total = invoice.grand_total
+    raw_total = invoice.grand_total
+    grand_total = round_total(raw_total)
+    round_off = grand_total - raw_total
     received = advance + paid
     due = max(grand_total - received, Decimal('0'))
     overpaid = max(received - grand_total, Decimal('0'))
@@ -694,7 +700,8 @@ def invoice_detail(request, slug):
         'adjustment': adjustment,
         'advance': advance,
         'paid': paid,
-        'balance': invoice.balance,
+        'balance': grand_total - advance - paid,
+        'round_off': round_off,
         'due': due,
         'grand_total': grand_total,
         'amount_words': amount_in_words(words_amount),
@@ -725,20 +732,28 @@ def invoice_cancel(request, slug):
 @invoice_admin_required
 @require_POST
 def invoice_duplicate(request, slug):
-    """Copy an invoice. The copy gets a brand new invoice number, today's date,
-    no payments, and opens in the edit page so it can be adjusted.
+    """Copy an invoice. The copy gets a brand new invoice number, the month picked
+    in the Duplicate popup (blank = current month), no payments, and opens in the
+    edit page so it can be adjusted.
     extra_fields are copied along with the rest of the row."""
     src = get_object_or_404(Invoice, slug=slug, owner=request.user)
+
+    # month picked in the popup ("YYYY-MM"); blank or invalid = today
+    new_date = date.today()
+    m = re.match(r'^(\d{4})-(\d{2})$', request.POST.get('month', ''))
+    if m and 1 <= int(m.group(2)) <= 12:
+        y, mo = int(m.group(1)), int(m.group(2))
+        new_date = date(y, mo, min(date.today().day, calendar.monthrange(y, mo)[1]))
 
     new = get_object_or_404(Invoice, pk=src.pk)   # fresh copy of the same row
     new.pk = None
     new.id = None
     new._state.adding = True
     new.slug = ''          # regenerated on save
-    new.number = ''        # regenerated on save -> different invoice number
-    new.date = date.today()
+    new.number = ''        # regenerated on save -> number uses the new date's month
+    new.date = new_date
     # keep the same payment terms (days between date and due date)
-    new.due_date = (date.today() + (src.due_date - src.date)) if src.due_date else None
+    new.due_date = (new_date + (src.due_date - src.date)) if src.due_date else None
     new.advance = Decimal('0')
     new.paid = Decimal('0')
     new.advance_mode = ''     # payments are not copied, so neither are their modes
@@ -749,7 +764,6 @@ def invoice_duplicate(request, slug):
 
     messages.success(request, f'Invoice {src.number} copied as {new.number}.')
     return redirect('invoices:invoice_edit', slug=new.slug)
-
 
 @invoice_admin_required
 @require_POST
@@ -810,7 +824,8 @@ def invoice_export(request):
             inv.number, c.organization_name, c.tax_id or '', c.contact_number or '',
             inv.date, inv.due_date, inv.reference or '',
             f(inv.subtotal), f(inv.discount_amount), f(inv.tax_amount), f(inv.shipping),
-            f(inv.adjustment), f(inv.grand_total), f(inv.advance), f(inv.paid), f(inv.balance),
+            f(inv.adjustment), f(round_total(inv.grand_total)), f(inv.advance), f(inv.paid),
+            f(round_total(inv.grand_total) - inv.advance - inv.paid),
             inv.get_advance_mode_display(), inv.get_paid_mode_display(),
             inv.payment_ref or '', invoice_status(inv),
         ]
