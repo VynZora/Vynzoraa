@@ -116,33 +116,15 @@ def index_team(request):
     return render(request, 'home/team.html', {'team_members': team_members,'services':services,'footer_services':footer_services,'career_job_count': active_jobs})
 
 def about(request):
-    try:
-        technologies = Technologies.objects.all()
-        client_logos = Client_Logo.objects.all()
-        services = Services.objects.all()
-        footer_services = Services.objects.order_by("?")[:4]
+    technologies = Technologies.objects.all()
+    client_logos = Client_Logo.objects.all()
+    services = Services.objects.all()   
+    footer_services = Services.objects.order_by("?")[:4]
+    active_jobs = Career_Model.objects.filter(post_end_date__gte=timezone.now()).count()
+    reviews = ClientReview.objects.all() 
+  
+    return render(request,'home/about.html',{'reviews':reviews,'technologies': technologies,'client_logos': client_logos,'services':services,'footer_services':footer_services,'career_job_count': active_jobs})
 
-        active_jobs = Career_Model.objects.filter(
-            post_end_date__gte=timezone.now()
-        ).count()
-
-        reviews = ClientReview.objects.all()
-
-        context = {
-            'reviews': reviews,
-            'technologies': technologies,
-            'client_logos': client_logos,
-            'services': services,
-            'footer_services': footer_services,
-            'career_job_count': active_jobs,
-        }
-
-        return render(request, 'home/about.html', context)
-
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise
 def contact(request):
     
     services = Services.objects.all()   
