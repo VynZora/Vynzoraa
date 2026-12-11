@@ -589,6 +589,7 @@
     </div>
   </div>
 
+<<<<<<< HEAD
   
 <!-- Candidates Card -->
 <div class="candidates-card">
@@ -1013,6 +1014,258 @@ document.addEventListener('click', function(event) {
 
 </script>
 
+=======
+  <!-- Candidates Card -->
+  <div class="candidates-card">
+    <div class="candidates-card-header">
+      <h3>
+        <i class="mdi mdi-account-multiple"></i>
+        All Candidates
+      </h3>
+      <span class="candidates-count" id="candidatesCount">{{ certificates|length }} Candidates</span>
+    </div>
+
+    <div class="table-wrapper">
+      {% if certificates %}
+      <table class="candidates-table">
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th>Email</th>
+            <th>Phone</th>
+        
+            <th>Job Position</th>
+            <th>Years of experience</th>
+            <th>Portfolio website</th>
+            <th>Coverletter</th>
+            <th>Linkedin</th>
+            <th>Resume</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="candidatesTableBody">
+          {% for certificate in certificates %}
+          <tr data-id="{{ certificate.id }}" data-name="{{ certificate.name }}" data-email="{{ certificate.email }}" data-phone="{{ certificate.phone }}" data-position="{{ certificate.job_position.job_position }}">
+            <td>
+              <div class="candidate-info">
+                <div class="candidate-avatar">
+                  {{ certificate.name|first|upper }}
+                </div>
+                <div class="candidate-details">
+                  <h4 class="candidate-name">{{ certificate.name }}</h4>
+                  <p class="candidate-applied">Applied on {{ certificate.created_date|date:"M d, Y"|default:"N/A" }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="email-cell">{{ certificate.email }}</td>
+            <td class="phone-cell">{{ certificate.phone }}</td>
+            <td class="job-position-cell">{{ certificate.job_position.job_position }}</td>
+            <td>{{ certificate.experience }}</td>
+
+    <td>
+        {% if certificate.portfolio_url %}
+            <a href="{{ certificate.portfolio_url }}" target="_blank">
+                {{ certificate.portfolio_url }}
+            </a>
+        {% else %}
+            <span>No portfolio</span>
+        {% endif %}
+    </td>
+
+    <td>
+  {% if certificate.cover_letter %}
+    <button type="button" class="cover-letter-btn" onclick="showCoverLetter('{{ certificate.id }}', `{{ certificate.cover_letter|escapejs }}`)">
+      View Cover Letter
+    </button>
+    
+    <!-- Independent Modal Structure -->
+    <div id="coverLetterModal-{{ certificate.id }}" class="cover-letter-modal">
+      <div class="cover-letter-modal-content">
+        <div class="cover-letter-modal-header">
+          <h3>Cover Letter</h3>
+          <span class="cover-letter-close" onclick="closeCoverLetter('{{ certificate.id }}')">&times;</span>
+        </div>
+        <div class="cover-letter-modal-body">
+          <div class="cover-letter-text">
+            {{ certificate.cover_letter|linebreaks }}
+          </div>
+        </div>
+        <div class="cover-letter-modal-footer">
+          <button type="button" class="cover-letter-close-btn" onclick="closeCoverLetter('{{ certificate.id }}')">Close</button>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <span>No cover letter</span>
+  {% endif %}
+</td>
+
+<style>
+/* Independent Modal Styles - Won't interfere with existing CSS */
+.cover-letter-modal {
+  display: none;
+  position: fixed;
+  z-index: 10000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.5);
+}
+
+.cover-letter-modal-content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: white;
+  padding: 0;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.cover-letter-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #dee2e6;
+  background-color: #f8f9fa;
+}
+
+.cover-letter-modal-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #333;
+}
+
+.cover-letter-close {
+  font-size: 24px;
+  font-weight: bold;
+  cursor: pointer;
+  color: #666;
+  line-height: 1;
+}
+
+.cover-letter-close:hover {
+  color: #000;
+}
+
+.cover-letter-modal-body {
+  padding: 20px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.cover-letter-text {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  color: #333;
+}
+
+.cover-letter-modal-footer {
+  padding: 16px 20px;
+  border-top: 1px solid #dee2e6;
+  text-align: right;
+  background-color: #f8f9fa;
+}
+
+.cover-letter-close-btn {
+  padding: 8px 16px;
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cover-letter-close-btn:hover {
+  background-color: #5a6268;
+}
+
+.cover-letter-btn {
+  background: none;
+  border: none;
+  color: #007bff;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.cover-letter-btn:hover {
+  color: #0056b3;
+}
+</style>
+
+<script>
+function showCoverLetter(id, content) {
+  const modal = document.getElementById('coverLetterModal-' + id);
+  if (modal) {
+    modal.style.display = 'block';
+  }
+}
+
+function closeCoverLetter(id) {
+  const modal = document.getElementById('coverLetterModal-' + id);
+  if (modal) {
+    modal.style.display = 'none';
+  }
+}
+
+// Close modal when clicking outside the content
+window.addEventListener('click', function(event) {
+  const modals = document.querySelectorAll('.cover-letter-modal');
+  modals.forEach(modal => {
+    if (event.target === modal) {
+      modal.style.display = 'none';
+    }
+  });
+});
+</script>
+
+
+    <td>
+        {% if certificate.linkedin_profile %}
+            <a href="{{ certificate.linkedin_profile }}" target="_blank">
+                View LinkedIn
+            </a>
+        {% else %}
+            <span>No profile</span>
+        {% endif %}
+    </td>
+
+            <td>
+              {% if certificate.resume %}
+                <a href="{{ certificate.resume.url }}" target="_blank" class="btn-view">
+                  <i class="mdi mdi-file-pdf"></i>
+                  View Resume
+                </a>
+              {% else %}
+                <span style="color: #6c757d; font-size: 11px;">No resume</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="action-buttons">
+                <button 
+                  type="button" 
+                  class="btn-action btn-delete" 
+                  onclick="openDeleteModal({{ certificate.id }}, '{{ certificate.name|escapejs }}', '{{ certificate.email|escapejs }}', '{{ certificate.phone|escapejs }}', '{{ certificate.job_position.job_position|escapejs }}')"
+                >
+                  <i class="mdi mdi-delete"></i>
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+>>>>>>> origin/main
       <div class="no-results" id="noResults" style="display: none;">
         <i class="mdi mdi-magnify"></i>
         <p>No candidates found matching your search.</p>

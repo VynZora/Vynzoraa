@@ -31,12 +31,19 @@ class ServiceForm(forms.ModelForm):
 
 
 class InvoiceForm(forms.ModelForm):
+<<<<<<< HEAD
     number = forms.CharField( required=False,max_length=30,label='Invoice Number')
 
     class Meta:
         model = Invoice
         # items, taxes and custom_fields are read from the page rows in views.py
         fields = ('number','client', 'date', 'due_date', 'reference', 'head_note',
+=======
+    class Meta:
+        model = Invoice
+        # items, taxes and custom_fields are read from the page rows in views.py
+        fields = ('client', 'date', 'due_date', 'reference', 'head_note',
+>>>>>>> origin/main
                   'discount_percent', 'shipping', 'adjustment', 'advance', 'paid',
                   'terms', 'signature', 'seal')
         widgets = {
@@ -46,6 +53,7 @@ class InvoiceForm(forms.ModelForm):
             'terms': forms.Textarea(attrs={'rows': 3}),
         }
 
+<<<<<<< HEAD
 
     def __init__(self, *args, owner=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -67,3 +75,8 @@ class InvoiceForm(forms.ModelForm):
                 )
 
         return number
+=======
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['client'].queryset = Client.objects.filter(owner=owner)
+>>>>>>> origin/main

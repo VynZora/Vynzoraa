@@ -424,7 +424,10 @@
           </div>
         </div>
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/main
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">
@@ -443,6 +446,7 @@
 
           <div class="form-group">
             <label class="form-label">
+<<<<<<< HEAD
               Issue Date<span class="required">*</span>
             </label>
             <input 
@@ -453,11 +457,27 @@
               required
             >
             <div class="error-message" id="endDateError">Please select an end date</div>
+=======
+              Designation<span class="required">*</span>
+            </label>
+            <input 
+              type="text" 
+              class="form-control" 
+              name="designation" 
+              id="designation" 
+              placeholder="Enter designation"
+              required
+              maxlength="100"
+            >
+            <div class="error-message" id="designationError">Please enter a valid designation</div>
+            <div class="character-count" id="designationCount">0/100 characters</div>
+>>>>>>> origin/main
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label">
+<<<<<<< HEAD
             Designation<span class="required">*</span>
           </label>
           <input 
@@ -478,6 +498,8 @@
 
         <div class="form-group">
           <label class="form-label">
+=======
+>>>>>>> origin/main
             Certificate File<span class="required">*</span>
           </label>
           <div class="file-input-wrapper">
@@ -534,7 +556,10 @@
     const name = document.getElementById('name');
     const email = document.getElementById('email');
     const joinDate = document.getElementById('joinDate');
+<<<<<<< HEAD
     const issueDate = document.getElementById('issueDate');
+=======
+>>>>>>> origin/main
     const designation = document.getElementById('designation');
     const pdfFile = document.getElementById('pdfFile');
     const fileInputCustom = document.getElementById('fileInputCustom');
@@ -553,7 +578,10 @@
     const nameError = document.getElementById('nameError');
     const emailError = document.getElementById('emailError');
     const dateError = document.getElementById('dateError');
+<<<<<<< HEAD
     const issueDateError = document.getElementById('issueDateError');
+=======
+>>>>>>> origin/main
     const designationError = document.getElementById('designationError');
     const fileError = document.getElementById('fileError');
 
@@ -607,12 +635,15 @@
       validateField(this, designationError, 'designation');
     });
 
+<<<<<<< HEAD
     issueDate.addEventListener('change', function() {
       if (this.value) {
         hideError(this, issueDateError);
       }
     });
 
+=======
+>>>>>>> origin/main
     // Field validation
     function validateField(field, errorElement, fieldType) {
       const value = field.value.trim();
@@ -642,16 +673,23 @@
           showError(field, errorElement, 'Email must be 100 characters or less');
           return false;
         }
+<<<<<<< HEAD
     
+=======
+      }
+>>>>>>> origin/main
       
       if (fieldType === 'designation' && value.length > 100) {
         showError(field, errorElement, 'Designation must be 100 characters or less');
         return false;
       }
+<<<<<<< HEAD
       if (!issueDate.value) {
         showError(issueDate, issueDateError, 'Please select an issue date');
         isValid = false;
       }
+=======
+>>>>>>> origin/main
       
       hideError(field, errorElement);
       return true;
@@ -766,10 +804,13 @@
         showError(joinDate, dateError, 'Please select a join date');
         isValid = false;
       }
+<<<<<<< HEAD
       if (!endDate.value) {
         showError(endDate, endDateError, 'Please select an end date');
         isValid = false;
       }
+=======
+>>>>>>> origin/main
       
       // Validate file
       if (!pdfFile.files.length) {

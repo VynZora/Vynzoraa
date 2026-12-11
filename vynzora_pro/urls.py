@@ -23,7 +23,11 @@ from django.views.generic import TemplateView
 from django.views.static import serve
 from django.http import HttpResponse, JsonResponse
 from django.conf import settings
+<<<<<<< HEAD
 from django.conf.urls.static import static
+=======
+
+>>>>>>> origin/main
 from vynzora_app.sitemap import (
     StaticViewSitemap,
     BlogSitemap,
@@ -90,6 +94,7 @@ urlpatterns = [
 
 handler404 = 'vynzora_app.views.page_404'
 handler500 = 'vynzora_app.views.page_500'
+<<<<<<< HEAD
 
 
 
@@ -99,3 +104,5 @@ if settings.DEBUG:
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT
     )
+=======
+>>>>>>> origin/main

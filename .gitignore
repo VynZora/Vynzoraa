@@ -61,6 +61,7 @@ htmlcov/
 
 # Backup files
 *.backup*
+<<<<<<< HEAD
 
 
 # Production settings
@@ -70,3 +71,5 @@ settings_production.py
 media/
 pdfs/
 resumes/
+=======
+>>>>>>> origin/main
