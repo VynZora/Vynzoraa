@@ -30,11 +30,7 @@ def financial_year(d):
     return f'{start % 100:02d}-{(start + 1) % 100:02d}'
 
 
-<<<<<<< HEAD
 INVOICE_START = 101
-=======
-INVOICE_START = 10001
->>>>>>> origin/main
 
 # NEW: modes shown in the Advance / Paid dropdowns
 PAYMENT_MODES = [
@@ -46,7 +42,6 @@ PAYMENT_MODES = [
     ('other', 'Other'),
 ]
 
-<<<<<<< HEAD
 def make_invoice_number(inv_date):
     """Generate invoice number separately for each month and financial year."""
 
@@ -67,19 +62,6 @@ def make_invoice_number(inv_date):
 
     return f'INV/{max(last + 1, INVOICE_START)}/{month}/{fy}'
 
-=======
-
-def make_invoice_number(inv_date):
-    """INV/<running number>/<month>/<financial year>, e.g. INV/10001/11/26-27.
-    The running number starts at 10001 and goes up by 1 for every new invoice."""
-    suffix = f'/{inv_date.month:02d}/{financial_year(inv_date)}'
-    last = 0
-    for n in Invoice.objects.filter(number__startswith='INV/').values_list('number', flat=True):
-        m = re.match(r'INV/(\d+)/', n)
-        if m:
-            last = max(last, int(m.group(1)))
-    return f'INV/{max(last + 1, INVOICE_START)}{suffix}'
->>>>>>> origin/main
 
 
 class Client(models.Model):
@@ -116,11 +98,7 @@ class Invoice(models.Model):
     slug = models.SlugField(max_length=80, unique=True, null=True, blank=True, editable=False)
 
     # Invoice Number (auto, unique): INV/<running number>/<month>/<financial year>, e.g. INV/10001/11/26-27
-<<<<<<< HEAD
     number = models.CharField(max_length=30, unique=True, blank=True)
-=======
-    number = models.CharField(max_length=30, unique=True, blank=True, editable=False)
->>>>>>> origin/main
     date = models.DateField()                                   # Invoice Date
     due_date = models.DateField(null=True, blank=True)          # Due Date
     reference = models.CharField(max_length=100, blank=True)    # Reference

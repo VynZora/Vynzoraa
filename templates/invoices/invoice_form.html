@@ -221,7 +221,6 @@
             <label>Reference</label>
             <input type="text" name="reference" maxlength="100" value="{{ form.reference.value|default_if_none:'' }}" placeholder="#">
           </div>
-<<<<<<< HEAD
           
           <div class="col-6">
             <label for="{{ form.number.id_for_label }}">Invoice Number</label>
@@ -231,12 +230,6 @@
             {% endif %}
           </div>
 
-=======
-          <div class="col-6">
-            <label>Invoice Number</label>
-            <input type="text" value="{% if editing %}{{ form.instance.number }}{% else %}Auto generated{% endif %}" disabled>
-          </div>
->>>>>>> origin/main
           <div class="col-6">
             <label>Due Date</label>
             <input type="date" name="due_date" value="{{ form.due_date.value|date:'Y-m-d' }}">
